@@ -25,6 +25,10 @@ impl App {
         }
     }
 
+    pub const fn has_background_task(&self) -> bool {
+        self.background_task.is_some()
+    }
+
     pub fn complete_background_task(&mut self) {
         self.poll_library_task();
         #[cfg(not(target_arch = "wasm32"))]

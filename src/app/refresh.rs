@@ -423,7 +423,7 @@ fn read_run_len(
 #[cfg(test)]
 mod tests {
     #[cfg(not(target_arch = "wasm32"))]
-    use super::{App, StatTarget};
+    use super::App;
     use super::{cover_runs, custom_full_spans, custom_runs, custom_words_outside, read_run_len};
     #[cfg(not(target_arch = "wasm32"))]
     use crate::config::Config;
@@ -431,8 +431,6 @@ mod tests {
     use crate::register::{RegisterCell, RegisterType};
     #[cfg(not(target_arch = "wasm32"))]
     use crate::state::ReadPanel;
-    #[cfg(not(target_arch = "wasm32"))]
-    use std::assert_matches;
     use std::collections::BTreeMap;
 
     const H: RegisterType = RegisterType::Holding;
@@ -626,11 +624,6 @@ mod tests {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    async fn settle(app: &mut App) {
-        crate::app::settle_until(app, |app| app.background_task.is_none(), "background task").await;
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
     #[tokio::test]
     async fn trends_compare_the_byte_ordered_value() {
         use crate::app::Trend;
@@ -644,54 +637,5 @@ mod tests {
         app.store_values(&[(holding, 0x0001), (coil, 1)]);
         assert_eq!(app.changed[&holding].trend, Trend::Up);
         assert_eq!(app.changed[&coil].trend, Trend::Up);
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    #[tokio::test]
-    async fn every_modbus_request_of_a_refresh_counts_as_a_read() {
-        let mut app = App::boot(Config::default(), String::new()).await;
-        {
-            let p = app.read_mut();
-            p.register_type = RegisterType::Input;
-            p.position = 0;
-            p.graph = true;
-            p.graph_series = vec![(RegisterType::Input, 200), (RegisterType::Input, 400)];
-        }
-
-        app.refresh();
-        settle(&mut app).await;
-
-        assert_eq!(app.stats().reads.ok, 3, "main window plus two graph runs");
-        assert_eq!(app.stats().reads.errors, 0);
-        assert!(app.stats().reads.latency().is_some());
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    #[tokio::test]
-    async fn a_failing_request_counts_once_after_the_ones_before_it() {
-        let mut app = App::boot(Config::default(), String::new()).await;
-        {
-            let p = app.read_mut();
-            p.register_type = RegisterType::Input;
-            p.position = 0;
-            p.graph = true;
-            p.graph_series = vec![(RegisterType::Input, 64), (RegisterType::Input, 400)];
-        }
-
-        app.refresh();
-        settle(&mut app).await;
-
-        assert_eq!(app.stats().reads.ok, 1, "only the main window answered");
-        assert_eq!(
-            app.stats().reads.errors,
-            1,
-            "the run after the failure is never sent"
-        );
-        let target = app.stats().reads.last_error().and_then(|e| e.target);
-        assert_matches!(
-            target,
-            Some(StatTarget::Read(RegisterType::Input, 64, _)),
-            "the error points at the failing request, got {target:?}"
-        );
     }
 }

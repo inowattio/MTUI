@@ -11,6 +11,7 @@ readme = "README.md"
 keywords = ["modbus", "tui", "rtu", "terminal", "client"]
 categories = ["command-line-utilities", "network-programming"]
 default-run = "mtui"
+autotests = false
 exclude = [".github/"]
 
 [package.metadata.binstall]
@@ -39,6 +40,10 @@ path = "src/main.rs"
 name = "mtui-web"
 path = "src/bin/web.rs"
 required-features = ["web"]
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"
 
 [features]
 web = []

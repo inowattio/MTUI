@@ -626,18 +626,4 @@ mod tests {
         assert_eq!(result.text, message::DEVICE_READING);
         assert_matches!(app.background_task, Some(BackgroundTask::Refresh(_)));
     }
-
-    #[tokio::test]
-    async fn committing_during_another_task_says_the_device_is_busy() {
-        let mut app = write_popup().await;
-        app.commit_write();
-
-        app.commit_write();
-
-        let result = app
-            .popup_as::<WriteParams>()
-            .and_then(|w| w.result.clone())
-            .expect("a status is shown");
-        assert_eq!(result.text, message::DEVICE_BUSY);
-    }
 }

@@ -38,7 +38,7 @@ pub struct ApiState {
 }
 
 #[derive(Deserialize)]
-pub(crate) struct ReadRequest {
+pub struct ReadRequest {
     #[serde(rename = "type")]
     pub(crate) register_type: RegisterType,
     pub(crate) address: u16,
@@ -88,7 +88,7 @@ pub(crate) struct WriteRequest {
 }
 
 #[derive(Deserialize)]
-pub(crate) struct RawRequest {
+pub struct RawRequest {
     code: u8,
     #[serde(default)]
     data: Vec<u8>,
@@ -96,7 +96,7 @@ pub(crate) struct RawRequest {
     unit_id: Option<u8>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize)]
 struct RawResponse {
     data: Vec<u8>,
 }
@@ -155,7 +155,7 @@ async fn log_requests(request: Request, next: Next) -> Response {
     response
 }
 
-pub(crate) async fn read_handler(
+pub async fn read_handler(
     State(state): State<ApiState>,
     Json(request): Json<ReadRequest>,
 ) -> Response {
@@ -276,7 +276,7 @@ pub(crate) async fn write_handler(
     }
 }
 
-pub(crate) async fn raw_handler(
+pub async fn raw_handler(
     State(state): State<ApiState>,
     Json(request): Json<RawRequest>,
 ) -> Response {
@@ -318,7 +318,7 @@ pub(crate) async fn raw_handler(
     }
 }
 
-pub(crate) async fn health_handler(State(state): State<ApiState>) -> Response {
+pub async fn health_handler(State(state): State<ApiState>) -> Response {
     let device = current(&state.device);
     let device_present = device.is_some();
     let code = state.status.load(Ordering::Relaxed);
@@ -394,143 +394,12 @@ fn unit_override_forbidden(state: &ApiState, unit: Option<u8>) -> bool {
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
-    use super::{
-        ApiState, FailureResponse, RawRequest, RawResponse, ReadRequest, bind_requested,
-        health_handler, raw_handler, read_handler,
-    };
-    use crate::app::{CommStats, RegisterMap, StatTarget};
+mod tests {
+    use super::{FailureResponse, bind_requested};
     use crate::compat::Elapsed;
-    use crate::modbus::{DeviceConfig, ModbusDevice, exception_error};
-    use crate::register::RegisterType;
-    use crate::writes_log::WritesLogState;
-    use axum::extract::State;
-    use axum::http::StatusCode;
-    use axum::{Json, body};
+    use crate::modbus::exception_error;
     use std::net::{Ipv4Addr, SocketAddr};
-    use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, Ordering};
-    use std::sync::{Arc, Mutex};
     use tokio_modbus::ExceptionCode;
-
-    pub async fn mock_state() -> ApiState {
-        let device = ModbusDevice::new(&DeviceConfig::default()).await.unwrap();
-        ApiState {
-            device: Arc::new(Mutex::new(Some(device))),
-            bound: Arc::new(AtomicU16::new(0)),
-            writes_log: Arc::new(Mutex::new(WritesLogState::default())),
-            read_only: Arc::new(AtomicBool::new(false)),
-            allow_unit_id: Arc::new(AtomicBool::new(false)),
-            allow_raw: Arc::new(AtomicBool::new(false)),
-            allow_mcp: Arc::new(AtomicBool::new(false)),
-            registers: Arc::new(Mutex::new(RegisterMap::default())),
-            status: Arc::new(AtomicU8::new(0)),
-            bind: Arc::new(AtomicU8::new(0)),
-            stats: Arc::new(Mutex::new(CommStats::default())),
-        }
-    }
-
-    fn raw(code: u8, data: &[u8], unit_id: Option<u8>) -> Json<RawRequest> {
-        Json(RawRequest {
-            code,
-            data: data.to_vec(),
-            unit_id,
-        })
-    }
-
-    #[tokio::test]
-    async fn raw_is_not_implemented_until_the_setting_is_on() {
-        let state = mock_state().await;
-        let response = raw_handler(State(state.clone()), raw(0x41, &[0, 0], None)).await;
-        assert_eq!(response.status(), StatusCode::NOT_IMPLEMENTED);
-
-        state.allow_raw.store(true, Ordering::Relaxed);
-        let response = raw_handler(State(state), raw(0x41, &[0, 0], None)).await;
-        assert_eq!(response.status(), StatusCode::OK);
-    }
-
-    #[tokio::test]
-    async fn raw_echoes_the_mock_payload() {
-        let state = mock_state().await;
-        state.allow_raw.store(true, Ordering::Relaxed);
-        let response = raw_handler(State(state), raw(0x41, &[0x12, 0x34], None)).await;
-        assert_eq!(response.status(), StatusCode::OK);
-        let bytes = body::to_bytes(response.into_body(), usize::MAX)
-            .await
-            .unwrap();
-        let parsed: RawResponse = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(parsed.data, vec![0x12, 0x34]);
-    }
-
-    #[tokio::test]
-    async fn raw_needs_the_unit_override_for_a_unit_id_but_ignores_read_only() {
-        let state = mock_state().await;
-        state.allow_raw.store(true, Ordering::Relaxed);
-
-        let response = raw_handler(State(state.clone()), raw(0x41, &[], Some(5))).await;
-        assert_eq!(
-            response.status(),
-            StatusCode::UNPROCESSABLE_ENTITY,
-            "unit override off"
-        );
-
-        state.allow_unit_id.store(true, Ordering::Relaxed);
-        let response = raw_handler(State(state.clone()), raw(0x41, &[], Some(5))).await;
-        assert_eq!(response.status(), StatusCode::OK, "unit override on");
-
-        state.read_only.store(true, Ordering::Relaxed);
-        let response = raw_handler(State(state), raw(0x41, &[], None)).await;
-        assert_eq!(response.status(), StatusCode::OK, "read-only is ignored");
-    }
-
-    #[tokio::test]
-    async fn api_reads_count_towards_the_shared_stats() {
-        let state = mock_state().await;
-        let read = |address, count| {
-            Json(ReadRequest {
-                register_type: RegisterType::Holding,
-                address,
-                count,
-                unit_id: None,
-            })
-        };
-
-        read_handler(State(state.clone()), read(0, 1)).await;
-        read_handler(State(state.clone()), read(1108, 2)).await;
-
-        let reads = state.stats.lock().unwrap().reads.clone();
-        assert_eq!((reads.ok, reads.errors), (1, 1));
-        assert_eq!(
-            reads.last_error().and_then(|e| e.target),
-            Some(StatTarget::Read(RegisterType::Holding, 1108, 2))
-        );
-    }
-
-    async fn health(state: ApiState) -> serde_json::Value {
-        let response = health_handler(State(state)).await;
-        let bytes = body::to_bytes(response.into_body(), usize::MAX)
-            .await
-            .unwrap();
-        serde_json::from_slice(&bytes).unwrap()
-    }
-
-    #[tokio::test]
-    async fn health_reports_the_unit_and_api_settings() {
-        let state = mock_state().await;
-        let body = health(state.clone()).await;
-        assert_eq!(body["unit_id"], 1);
-        assert_eq!(body["unit_id_override"], false);
-        assert_eq!(body["raw_function"], false);
-
-        state.allow_unit_id.store(true, Ordering::Relaxed);
-        state.allow_raw.store(true, Ordering::Relaxed);
-        let body = health(state.clone()).await;
-        assert_eq!(body["unit_id_override"], true);
-        assert_eq!(body["raw_function"], true);
-
-        *state.device.lock().unwrap() = None;
-        let body = health(state).await;
-        assert!(body["unit_id"].is_null());
-    }
 
     #[tokio::test]
     async fn the_server_binds_to_the_configured_host() {

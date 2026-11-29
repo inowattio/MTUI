@@ -13,13 +13,6 @@ impl ScratchDir {
     pub fn path(&self, file: &str) -> PathBuf {
         self.0.join(file)
     }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn write(&self, file: &str, content: &str) -> String {
-        let path = self.path(file);
-        std::fs::write(&path, content).expect("scratch file");
-        path.to_string_lossy().into_owned()
-    }
 }
 
 impl Drop for ScratchDir {
