@@ -45,6 +45,7 @@ impl App {
 
         let (interpreter, (pinned_registers, labels, custom_rules)) =
             Self::derive_config_views(&config);
+        let paused = !config.auto_refresh_on_startup;
         let mut app = Self {
             origin_config_path: config_path.clone(),
             config_path,
@@ -60,7 +61,7 @@ impl App {
             frame: 0,
             last_frame: Duration::ZERO,
             ram_bytes: None,
-            paused: false,
+            paused,
             headless: false,
             dirty: false,
             saved_config: String::new(),

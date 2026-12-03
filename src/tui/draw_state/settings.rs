@@ -338,6 +338,7 @@ fn field_value(
             },
             None,
         ),
+        SettingsField::AutoRefreshOnStartup => (on_off(device.auto_refresh_on_startup), None),
         SettingsField::ReconnectOnTimeout => (on_off(device.reconnect_on_timeout), None),
         SettingsField::ClearOnUnitChange => (on_off(device.clear_on_unit_change), None),
         SettingsField::RawExceptions => (on_off(device.raw_exceptions), None),

@@ -58,6 +58,7 @@ settings_fields! {
         ],
         [
             RefreshInterval: Number => "Auto-refresh (ms)", "Delay between automatic reads, 0 turns auto-refresh off",
+            AutoRefreshOnStartup: Toggle => "Auto-refresh on startup", "Start with auto-refresh running, off starts paused until resumed",
             ReconnectOnTimeout: Toggle => "Reconnect on timeout", "Reconnect to the device after a read times out",
             ClearOnUnitChange: Toggle => "Clear on unit change", "Clear the session read data when the unit id changes",
             RawExceptions: Toggle => "Raw exception codes", "Show every Modbus exception as its code, Exception 0x8F (143), instead of its name",
@@ -495,7 +496,13 @@ mod tests {
         );
 
         let by_description = SettingsCategory::search("auto-refresh");
-        assert_eq!(by_description[0].1, vec![SettingsField::RefreshInterval]);
+        assert_eq!(
+            by_description[0].1,
+            vec![
+                SettingsField::RefreshInterval,
+                SettingsField::AutoRefreshOnStartup
+            ]
+        );
 
         let words = SettingsCategory::search("CYCLE panel");
         let fields: Vec<_> = words.iter().flat_map(|(_, f)| f.iter().copied()).collect();

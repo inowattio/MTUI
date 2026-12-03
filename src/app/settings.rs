@@ -188,6 +188,7 @@ impl App {
             SettingsField::ApiRawFunction => self.config.api.raw_function.toggle(),
             SettingsField::ApiMcp => self.config.api.mcp.toggle(),
             SettingsField::WriteLogEnabled => self.config.write_log.enabled.toggle(),
+            SettingsField::AutoRefreshOnStartup => self.config.auto_refresh_on_startup.toggle(),
             SettingsField::ReconnectOnTimeout => self.config.reconnect_on_timeout.toggle(),
             SettingsField::ClearOnUnitChange => self.config.clear_on_unit_change.toggle(),
             SettingsField::RawExceptions => {

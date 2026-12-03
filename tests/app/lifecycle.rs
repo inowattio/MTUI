@@ -3,6 +3,7 @@ use mtui::app::App;
 use mtui::config::Config;
 use mtui::register::RegisterType;
 use mtui::state::ReadPanel;
+use std::time::Duration;
 
 fn saved(scratch: &ScratchDir) -> Config {
     let content =
@@ -46,6 +47,35 @@ async fn quitting_leaves_the_config_alone_when_disabled() {
     app.quit();
     assert!(!app.running);
     assert!(!scratch.path("config.json").exists());
+}
+
+#[tokio::test]
+async fn auto_refresh_runs_on_startup_by_default() {
+    let app = App::boot(Config::default(), String::new()).await;
+    assert!(app.config.auto_refresh_on_startup, "on by default");
+    assert!(!app.paused);
+}
+
+#[tokio::test]
+async fn startup_is_paused_when_auto_refresh_on_startup_is_off() {
+    let config = Config {
+        auto_refresh_on_startup: false,
+        refresh_interval_ms: 1,
+        ..Config::default()
+    };
+    let mut app = App::boot(config, String::new()).await;
+    assert!(app.paused);
+
+    tokio::time::sleep(Duration::from_millis(5)).await;
+    app.tick();
+    assert!(
+        !app.read().loading,
+        "nothing is read until auto-refresh is resumed"
+    );
+
+    app.toggle_pause();
+    app.tick();
+    assert!(app.read().loading, "resuming picks the reads back up");
 }
 
 #[tokio::test]
