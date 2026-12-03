@@ -1,7 +1,7 @@
 use super::App;
 
-use crate::config::{AddressMode, BatchAnchor, TimeMode};
-use crate::interpretator::WIDTH_MAX;
+use crate::config::{AddressMode, BatchAnchor, Config, TimeMode};
+use crate::interpretator::{Interpretor, WIDTH_MAX};
 use crate::num_ops::cycle;
 use crate::register::RegisterType;
 use crate::state::{
@@ -420,6 +420,33 @@ impl App {
             Err(error) => log::error!("Save failed | {error}"),
         }
         self.set_settings_status(result.into());
+    }
+
+    pub fn reset_to_defaults(&mut self) {
+        let config = Config {
+            name: std::mem::take(&mut self.config.name),
+            device: self.config.device.clone(),
+            registers: std::mem::take(&mut self.config.registers),
+            ..Config::default()
+        };
+        self.interpreter = Interpretor::new(config.columns.clone(), config.device.word_order);
+        self.config = config;
+
+        self.sync_raw_exceptions();
+        self.sync_api_read_only();
+        self.sync_api_allow_unit_id();
+        self.sync_api_allow_raw();
+        self.sync_api_allow_mcp();
+        self.refresh_writes_log_state();
+        self.sync_auto_widths();
+        self.refresh_dirty();
+
+        if let Some(s) = self.settings_mut() {
+            s.api_port_draft = None;
+            s.api_host_draft = None;
+        }
+        log::info!("Settings reset to defaults");
+        self.set_settings_status(StatusMessage::ok("Settings reset to defaults"));
     }
 
     pub fn settings_load(&mut self) {

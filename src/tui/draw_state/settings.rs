@@ -378,7 +378,7 @@ fn field_value(
         SettingsField::ClearCustom => (format!("{} rules", app.custom_count()), None),
         SettingsField::ExportFormat => (params.export_format.label().to_string(), None),
         SettingsField::ExportTarget => (params.export_target.label().to_string(), None),
-        SettingsField::Export => (String::new(), None),
+        SettingsField::Export | SettingsField::ResetDefaults => (String::new(), None),
         SettingsField::LibraryMbmap
         | SettingsField::LibrarySunSpec
         | SettingsField::LibrarySolarman => (

@@ -137,6 +137,7 @@ fn handle_settings_field_key(key_event: KeyEvent, app: &mut App) {
             f if f.is_toggle() || f.is_theme_color() => app.settings_adjust(f, 1),
             SettingsField::Save => app.settings_save(),
             SettingsField::LoadConfig => app.settings_load(),
+            SettingsField::ResetDefaults => app.reset_to_defaults(),
             SettingsField::ApiPort => app.apply_api_port(),
             SettingsField::ApiHost => app.apply_api_host(),
             _ => {}

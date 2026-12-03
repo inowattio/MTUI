@@ -1,7 +1,8 @@
 use crate::common::app;
-use mtui::config::{AddressMode, KeybindAction};
+use mtui::config::{AddressMode, Config, KeybindAction};
 use mtui::handler::handle_key_events;
 use mtui::input::{KeyCode, KeyEvent};
+use mtui::register::RegisterType;
 use mtui::state::{MessageKind, SettingsCategory, SettingsField, SettingsFocus};
 
 #[tokio::test]
@@ -136,6 +137,65 @@ async fn clock_millis_is_locked_while_the_clock_is_hidden() {
     app.config.display.clock = true;
     handle_key_events(KeyEvent::new(KeyCode::Right), &mut app);
     assert_ne!(app.config.display.clock_millis, millis);
+}
+
+#[tokio::test]
+async fn reset_to_defaults_restores_settings_but_keeps_the_device_and_registers() {
+    let mut app = app().await;
+    app.mark_config_saved();
+    app.open_settings();
+    let category = SettingsCategory::ALL
+        .iter()
+        .position(|&c| c == SettingsCategory::Config)
+        .unwrap() as u16;
+    let fields = SettingsCategory::Config.fields();
+    assert_eq!(
+        fields.last(),
+        Some(&SettingsField::ResetDefaults),
+        "the reset sits below everything else"
+    );
+    {
+        let s = app.settings_mut().unwrap();
+        s.category = category;
+        s.focus = SettingsFocus::Fields;
+        s.field = fields.len() as u16 - 1;
+    }
+
+    let defaults = Config::default();
+    let action = KeybindAction::ALL[0];
+    app.config.name = "site".to_string();
+    app.config.device.unit_id = defaults.device.unit_id.wrapping_add(4);
+    app.config.refresh_interval_ms = 250;
+    app.config.auto_refresh_on_startup = false;
+    app.config.display.clock.toggle();
+    app.config.keybinds.set(action, KeyCode::Char('z'));
+    app.interpreter.set_address_mode(AddressMode::Hex);
+    app.pinned_registers.push((RegisterType::Holding, 7));
+    let unit_id = app.config.device.unit_id;
+
+    handle_key_events(KeyEvent::new(KeyCode::Enter), &mut app);
+
+    assert_eq!(app.config.refresh_interval_ms, defaults.refresh_interval_ms);
+    assert!(app.config.auto_refresh_on_startup);
+    assert_eq!(app.config.display.clock, defaults.display.clock);
+    assert_eq!(
+        app.config.keybinds.get(action),
+        defaults.keybinds.get(action)
+    );
+    assert_eq!(app.interpreter.address_mode(), AddressMode::Dec);
+
+    assert_eq!(app.config.name, "site", "the config name is kept");
+    assert_eq!(app.config.device.unit_id, unit_id, "the device is kept");
+    assert_eq!(
+        app.pinned_registers,
+        vec![(RegisterType::Holding, 7)],
+        "pins, labels and rules are kept"
+    );
+    assert!(app.dirty, "nothing is written until the config is saved");
+    assert_eq!(
+        app.settings().unwrap().status.as_ref().map(|m| m.kind),
+        Some(MessageKind::Ok)
+    );
 }
 
 #[tokio::test]

@@ -198,6 +198,9 @@ settings_fields! {
             ExportTarget: Toggle => "Export to", "Copy to the clipboard or write a file in the directory MTUI was started from",
             Export: Action => "Export", "Export the chosen format to the chosen destination",
         ],
+        [
+            ResetDefaults: Action => "Reset to defaults", "Restore every setting, keybind and color to its default, the device, config name, pins, labels and custom rules are kept",
+        ],
     }
     Changes {}
     Search {}
