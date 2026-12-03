@@ -92,6 +92,7 @@ pub mod keybind {
     pub const STATS: KeyCode = KeyCode::Char('S');
     pub const SWEEP: KeyCode = KeyCode::Char('u');
     pub const CLEAR_SESSION: KeyCode = KeyCode::Char('x');
+    pub const DISMISS: KeyCode = KeyCode::Char('z');
     pub const CYCLE_CONFIG: KeyCode = KeyCode::Char('C');
     pub const PANEL: KeyCode = KeyCode::Tab;
     pub const PAGE_UP: KeyCode = KeyCode::Char(',');

@@ -1,7 +1,7 @@
 use super::popups::{draw_popup, truncate};
 use crate::app::{App, Trend};
 use crate::config::{Column, Config};
-use crate::constants::{ELLIPSIS, UNINTERPRETABLE};
+use crate::constants::UNINTERPRETABLE;
 use crate::input::KeyCode;
 use crate::interpretator::{RowSegment, fmt_num};
 use crate::register::{RegisterCell, RegisterType};
@@ -16,7 +16,7 @@ use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::symbols;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Axis, Block, Chart, Dataset, GraphType, LegendPosition, Paragraph};
+use ratatui::widgets::{Axis, Block, Chart, Clear, Dataset, GraphType, LegendPosition, Paragraph};
 use std::borrow::Cow;
 use std::fmt::Write as _;
 
@@ -631,15 +631,26 @@ pub fn draw(
     let inner_width = rows[1].width;
     layout.h_max_offset = 0;
 
+    let messages = message_lines(params, theme);
+    let dismiss = params
+        .popup
+        .is_none()
+        .then_some(app.config.keybinds.dismiss);
+
     if params.graph {
+        let plot = Rect {
+            height: rows[1].height.saturating_sub(messages.len() as u16),
+            ..rows[1]
+        };
         draw_graph(
             frame,
-            rows[1],
+            plot,
             theme,
             app,
             (info_type, info_addr),
             app.active_graph_column(),
         );
+        draw_messages(frame, area, theme, messages, dismiss);
         if let Some(popup) = &params.popup {
             draw_popup(frame, area, theme, app, popup, layout);
         }
@@ -729,12 +740,64 @@ pub fn draw(
         }
     }
 
+    let above_footer = Rect {
+        height: area.height.saturating_sub(u16::from(bottom_row)),
+        ..area
+    };
+    draw_messages(frame, above_footer, theme, messages, dismiss);
     if let Some(popup) = &params.popup {
         draw_popup(frame, area, theme, app, popup, ctx.layout);
     }
 }
 
-pub fn live_status(app: &App, params: &ReadParams, theme: &Theme, room: u16) -> Vec<Span<'static>> {
+fn message_lines(params: &ReadParams, theme: &Theme) -> Vec<(String, Style)> {
+    let mut messages = Vec::new();
+    if let Some(status) = &params.status {
+        messages.push((status.text.clone(), theme.message_style(status.kind)));
+    }
+    if let Some(error) = &params.read_error {
+        messages.push((format!("! {error}"), theme.err_style()));
+    }
+    messages
+}
+
+fn draw_messages(
+    frame: &mut Frame,
+    area: Rect,
+    theme: &Theme,
+    messages: Vec<(String, Style)>,
+    dismiss: Option<KeyCode>,
+) {
+    let height = (messages.len() as u16).min(area.height);
+    if height == 0 {
+        return;
+    }
+    let strip = Rect {
+        y: area.bottom() - height,
+        height,
+        ..area
+    };
+    frame.render_widget(Clear, strip);
+    frame
+        .buffer_mut()
+        .set_style(strip, Style::default().bg(theme.background));
+
+    let mut dismiss = dismiss.map(|key| hints::footer(theme, [Hint::key(key, "Dismiss")]));
+    for (row, (text, style)) in strip.rows().zip(messages) {
+        let hint = dismiss.take_if(|_| row.bottom() == strip.bottom());
+        let taken = 1 + hint.as_ref().map_or(0, Line::width);
+        let text = truncate(&text, (row.width as usize).saturating_sub(taken));
+        frame.render_widget(
+            Line::from(vec![Span::raw(" "), Span::styled(text, style)]),
+            row,
+        );
+        if let Some(hint) = hint {
+            frame.render_widget(hint.right_aligned(), row);
+        }
+    }
+}
+
+pub fn live_status(app: &App, params: &ReadParams, theme: &Theme) -> Vec<Span<'static>> {
     let mut fields: Vec<Vec<Span<'static>>> = Vec::new();
 
     let (symbol, label, style) = status_parts(&app.connection, theme);
@@ -789,21 +852,6 @@ pub fn live_status(app: &App, params: &ReadParams, theme: &Theme, room: u16) -> 
             ),
             theme.accent_style(),
         )]);
-    }
-
-    if let Some(error) = &params.read_error {
-        let room_beside = |fields: &[Vec<Span<'static>>]| {
-            let others = theme.join_dotted(fields.iter().cloned().chain([Vec::new()]));
-            (room as usize).saturating_sub(Line::from(others).width() + 1)
-        };
-        if room_beside(&fields) <= ELLIPSIS.len() {
-            fields.truncate(1);
-        }
-        let room = room_beside(&fields);
-        if room > ELLIPSIS.len() {
-            let text = truncate(error, room);
-            fields.insert(1, vec![Span::styled(text, theme.err_style())]);
-        }
     }
 
     let mut spans = theme.join_dotted(fields);

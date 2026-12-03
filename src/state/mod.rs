@@ -268,10 +268,7 @@ pub struct ReadParams {
     pub read_started: Instant,
     pub read_error: Option<String>,
     pub status: Option<StatusMessage>,
-    pub status_at: Instant,
 }
-
-const STATUS_TTL: Duration = Duration::from_secs(4);
 
 impl Default for ReadParams {
     fn default() -> Self {
@@ -295,7 +292,6 @@ impl Default for ReadParams {
             read_started: Instant::now(),
             read_error: None,
             status: None,
-            status_at: Instant::now(),
         }
     }
 }
@@ -308,13 +304,11 @@ impl ReadParams {
 
     pub fn set_status(&mut self, message: StatusMessage) {
         self.status = Some(message);
-        self.status_at = Instant::now();
     }
 
-    pub fn active_status(&self) -> Option<&StatusMessage> {
-        self.status
-            .as_ref()
-            .filter(|_| self.status_at.elapsed() < STATUS_TTL)
+    pub fn dismiss_messages(&mut self) {
+        self.status = None;
+        self.read_error = None;
     }
 
     pub fn scroll_to_cursor(&mut self, rows: u16, matrix_cols: u16) {

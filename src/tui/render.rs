@@ -16,24 +16,8 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     let device = app.config.display_device();
     let theme = app.config.theme;
 
-    const PADDED_MIN_WIDTH: u16 = 91;
-    const PADDED_MIN_HEIGHT: u16 = 19;
-    let full = frame.area();
-    let pad_h = app
-        .config
-        .display
-        .padding
-        .horizontal
-        .min(full.width.saturating_sub(PADDED_MIN_WIDTH) / 2);
-    let pad_v = app
-        .config
-        .display
-        .padding
-        .vertical
-        .min(full.height.saturating_sub(PADDED_MIN_HEIGHT) / 2);
-    let area = full.inner(Margin::new(pad_h, pad_v));
-
     let mode = make_top_title(&app.state);
+    let key_hints = make_bottom_title(&theme, app);
     let mut clock_spans = Vec::new();
     if app.config.display.clock {
         let format = if app.config.display.clock_millis {
@@ -62,11 +46,11 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         clock_spans.push(Span::styled("HEX ", theme.warn_style()));
     }
     let clock_line = Line::from(clock_spans);
-    let key_hints = make_bottom_title(
-        &theme,
-        app,
-        area.width.saturating_sub(clock_line.width() as u16),
-    );
+
+    let left_top = match &app.state {
+        State::Read(p) => draw_state::read::live_status(app, p, &theme),
+        _ => vec![status_span(&app.connection, &theme)],
+    };
 
     let mut mode_spans = Vec::new();
     let counter = match &app.state {
@@ -83,30 +67,11 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         mode_spans.push(Span::styled(" - ", theme.dim_style()));
         mode_spans.push(Span::styled(app.config.name.as_str(), theme.accent_style()));
     }
-    let mode_line = Line::from(mode_spans).right_aligned();
-
-    let h_offset = match &app.state {
-        State::Read(p) => Some(p.col_offset),
-        State::Diff(d) => Some(d.h_offset),
-        _ => None,
-    };
-    let scroll_hint = h_offset.and_then(|offset| {
-        let max = app.layout.h_max_offset;
-        hints::hscroll(&theme, offset.min(max), max)
-    });
-
-    let left_room = area.width.saturating_sub(mode_line.width() as u16);
-    let left_top = Line::from(match &app.state {
-        State::Read(p) => draw_state::read::live_status(app, p, &theme, left_room),
-        _ => vec![status_span(&app.connection, &theme)],
-    });
-    let scroll_hint = scroll_hint
-        .filter(|hint| left_top.width() <= (area.width as usize).saturating_sub(hint.width()) / 2);
 
     let border_style = Style::default().fg(theme.border);
     let mut top = Block::default()
-        .title_top(left_top)
-        .title_top(mode_line)
+        .title_top(Line::from(left_top))
+        .title_top(Line::from(mode_spans).right_aligned())
         .border_style(border_style)
         .borders(Borders::TOP)
         .border_type(BorderType::Rounded);
@@ -117,10 +82,34 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         .borders(Borders::BOTTOM)
         .border_type(BorderType::Rounded);
 
-    if let Some(hint) = scroll_hint {
-        top = top.title_top(hint.centered());
+    let h_offset = match &app.state {
+        State::Read(p) => Some(p.col_offset),
+        State::Diff(d) => Some(d.h_offset),
+        _ => None,
+    };
+    if let Some(offset) = h_offset {
+        let max = app.layout.h_max_offset;
+        if let Some(hint) = hints::hscroll(&theme, offset.min(max), max) {
+            top = top.title_top(hint.centered());
+        }
     }
 
+    const PADDED_MIN_WIDTH: u16 = 91;
+    const PADDED_MIN_HEIGHT: u16 = 19;
+    let full = frame.area();
+    let pad_h = app
+        .config
+        .display
+        .padding
+        .horizontal
+        .min(full.width.saturating_sub(PADDED_MIN_WIDTH) / 2);
+    let pad_v = app
+        .config
+        .display
+        .padding
+        .vertical
+        .min(full.height.saturating_sub(PADDED_MIN_HEIGHT) / 2);
+    let area = full.inner(Margin::new(pad_h, pad_v));
     if theme.background != Color::Reset {
         frame
             .buffer_mut()

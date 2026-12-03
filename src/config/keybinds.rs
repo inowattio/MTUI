@@ -75,6 +75,7 @@ keybinds! {
     Stats => stats : "Statistics" = STATS,
     Sweep => sweep : "Sweep" = SWEEP,
     ClearSession => clear_session : "Clear session data" = CLEAR_SESSION,
+    Dismiss => dismiss : "Dismiss messages" = DISMISS,
     CycleConfig => cycle_config : "Cycle config" = CYCLE_CONFIG,
     Panel => panel : "Cycle panel" = PANEL,
     PageUp => page_up : "Page up" = PAGE_UP,

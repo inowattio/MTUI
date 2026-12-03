@@ -192,6 +192,7 @@ fn run_action(app: &mut App, action: KeybindAction) {
                 app.clear_session_data();
             }
         }
+        Dismiss => app.read_mut().dismiss_messages(),
         CycleConfig => app.cycle_config(),
         Panel => {
             app.toggle_panel();
