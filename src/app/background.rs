@@ -104,7 +104,12 @@ impl App {
                     let target = self.pending_write.as_ref().map(PendingWrite::target);
                     self.stats().writes.record_error(&outcome.message, target);
                 }
-                if outcome.ok && !outcome.read_back.is_empty() {
+                let unit_id = self.config.device.unit_id;
+                let same_unit = self
+                    .pending_write
+                    .as_ref()
+                    .is_some_and(|pending| pending.unit == unit_id);
+                if outcome.ok && same_unit && !outcome.read_back.is_empty() {
                     self.store_values(&outcome.read_back);
                     self.sync_auto_widths();
                 }

@@ -16,6 +16,7 @@ use std::time::Duration;
 impl App {
     async fn read_words(
         device: &ModbusDevice,
+        unit_id: u8,
         register_type: RegisterType,
         position: u16,
         amount: u16,
@@ -23,19 +24,20 @@ impl App {
     ) -> Result<(Vec<u16>, Duration), anyhow::Error> {
         trace.attempt = Some(StatTarget::Read(register_type, position, amount));
         device
-            .read_timed(None, register_type, position, amount)
+            .read_timed(Some(unit_id), register_type, position, amount)
             .await
     }
 
     async fn acquire_data_with(
         device: &ModbusDevice,
+        unit_id: u8,
         amount: u16,
         position: u16,
         register_type: RegisterType,
         trace: &mut RequestTrace,
     ) -> Result<Vec<RegisterCellValue>, anyhow::Error> {
         let (values, latency) =
-            Self::read_words(device, register_type, position, amount, trace).await?;
+            Self::read_words(device, unit_id, register_type, position, amount, trace).await?;
         trace.latencies.push(latency);
 
         Ok(values
@@ -47,6 +49,7 @@ impl App {
 
     async fn acquire_cells_with(
         device: &ModbusDevice,
+        unit_id: u8,
         regs: &[RegisterCell],
         batch: u16,
         full_spans: &BTreeMap<RegisterCell, u16>,
@@ -62,7 +65,7 @@ impl App {
             let run_len = read_run_len(regs, i, batch, full_spans);
 
             let (values, latency) =
-                Self::read_words(device, kind, start_addr, run_len as u16, trace).await?;
+                Self::read_words(device, unit_id, kind, start_addr, run_len as u16, trace).await?;
             anyhow::ensure!(
                 values.len() == run_len,
                 "Expected {run_len} value(s) at {}, got {}",
@@ -174,6 +177,7 @@ impl App {
         };
 
         let address_mode = self.interpreter.address_mode();
+        let unit_id = device.unit();
         self.background_task = Some(BackgroundTask::Refresh(compat::spawn(async move {
             let read_began = Instant::now();
             let mut values = Vec::new();
@@ -182,6 +186,7 @@ impl App {
             if read_main {
                 match Self::acquire_data_with(
                     &device,
+                    unit_id,
                     amount,
                     read_start,
                     register_type,
@@ -196,6 +201,7 @@ impl App {
             if error.is_none() && !panel_registers.is_empty() {
                 match Self::acquire_cells_with(
                     &device,
+                    unit_id,
                     &panel_registers,
                     amount,
                     &full_spans,
@@ -211,6 +217,7 @@ impl App {
             let read_duration = read_began.elapsed();
 
             RefreshTaskResult {
+                unit_id,
                 register_type,
                 main_window: read_main,
                 values,
@@ -222,6 +229,13 @@ impl App {
     }
 
     pub(super) fn apply_refresh_result(&mut self, result: RefreshTaskResult) {
+        let current_unit = self.device.as_ref().map(ModbusDevice::unit);
+        if current_unit.is_some_and(|unit_id| unit_id != result.unit_id) {
+            self.read_or_previous_mut().finish_read();
+            self.connection = ConnectionStatus::Unknown;
+            self.refresh();
+            return;
+        }
         for &latency in &result.trace.latencies {
             self.stats().reads.record_ok(latency);
         }

@@ -460,6 +460,7 @@ impl From<anyhow::Error> for ReadError {
 
 #[derive(Debug)]
 struct RefreshTaskResult {
+    unit_id: u8,
     register_type: RegisterType,
     main_window: bool,
     values: Vec<RegisterCellValue>,
