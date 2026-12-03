@@ -1,11 +1,12 @@
 use crate::app::App;
 use crate::input::KeyCode;
 use crate::state::{LogMode, SettingsFocus, State};
+use crate::tui::draw_state::popups::truncate;
 use crate::tui::hints::{self, Hint};
 use crate::tui::theme::Theme;
 use ratatui::text::{Line, Span};
 
-pub fn make_bottom_title(theme: &Theme, app: &App) -> Line<'static> {
+pub fn make_bottom_title(theme: &Theme, app: &App, room: u16) -> Line<'static> {
     let kb = &app.config.keybinds;
     match &app.state {
         State::Read(p) => {
@@ -21,6 +22,13 @@ pub fn make_bottom_title(theme: &Theme, app: &App) -> Line<'static> {
                 line.spans
                     .insert(0, Span::styled(format!(" {name}"), theme.accent_style()));
                 return line;
+            }
+            if let Some(status) = p.active_status() {
+                let text = truncate(&status.text, (room as usize).saturating_sub(1));
+                return Line::from(vec![
+                    Span::raw(" "),
+                    Span::styled(text, theme.message_style(status.kind)),
+                ]);
             }
             let panel = Hint::key(kb.panel, "Panel");
             let read = Hint::key(kb.refresh, "Read");

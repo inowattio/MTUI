@@ -169,11 +169,20 @@ pub(super) fn two_column(
 }
 
 pub fn truncate(text: &str, width: usize) -> String {
-    if text.chars().count() <= width {
+    if Span::raw(text).width() <= width {
         return text.to_string();
     }
-    let keep = width.saturating_sub(crate::constants::ELLIPSIS.len());
-    let mut out: String = text.chars().take(keep).collect();
+    let mut room = width.saturating_sub(crate::constants::ELLIPSIS.len());
+    let mut out = String::new();
+    let mut buffer = [0; 4];
+    for ch in text.chars() {
+        let cells = Span::raw(&*ch.encode_utf8(&mut buffer)).width();
+        if cells > room {
+            break;
+        }
+        room -= cells;
+        out.push(ch);
+    }
     out.push_str(crate::constants::ELLIPSIS);
     out
 }

@@ -1,7 +1,7 @@
-use super::popups::draw_popup;
+use super::popups::{draw_popup, truncate};
 use crate::app::{App, Trend};
 use crate::config::{Column, Config};
-use crate::constants::UNINTERPRETABLE;
+use crate::constants::{ELLIPSIS, UNINTERPRETABLE};
 use crate::input::KeyCode;
 use crate::interpretator::{RowSegment, fmt_num};
 use crate::register::{RegisterCell, RegisterType};
@@ -545,7 +545,7 @@ pub fn draw(
     let show_ascii_strip = app.config.display.ascii_strip && !params.graph;
     let rows = Layout::default()
         .direction(Direction::Vertical)
-        .constraints([Constraint::Length(2), Constraint::Min(0)])
+        .constraints([Constraint::Length(1), Constraint::Min(0)])
         .split(area);
 
     let read_only = if app.config.read_only {
@@ -612,22 +612,8 @@ pub fn draw(
 
     let identity = theme.join_dotted(identity);
 
-    let info_rows = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([Constraint::Length(1), Constraint::Length(1)])
-        .split(rows[0]);
-
-    frame.render_widget(Line::from(cell_seg), info_rows[0]);
-    frame.render_widget(Line::from(identity).right_aligned(), info_rows[0]);
-
-    if let Some(status) = params.active_status() {
-        frame.render_widget(theme.status_line(status), info_rows[1]);
-    } else if let Some(error) = &params.read_error {
-        frame.render_widget(
-            Line::styled(format!("! {error}"), theme.err_style()),
-            info_rows[1],
-        );
-    }
+    frame.render_widget(Line::from(cell_seg), rows[0]);
+    frame.render_widget(Line::from(identity).right_aligned(), rows[0]);
 
     let header = app.interpreter.header();
 
@@ -748,7 +734,7 @@ pub fn draw(
     }
 }
 
-pub fn live_status(app: &App, params: &ReadParams, theme: &Theme) -> Vec<Span<'static>> {
+pub fn live_status(app: &App, params: &ReadParams, theme: &Theme, room: u16) -> Vec<Span<'static>> {
     let mut fields: Vec<Vec<Span<'static>>> = Vec::new();
 
     let (symbol, label, style) = status_parts(&app.connection, theme);
@@ -803,6 +789,21 @@ pub fn live_status(app: &App, params: &ReadParams, theme: &Theme) -> Vec<Span<'s
             ),
             theme.accent_style(),
         )]);
+    }
+
+    if let Some(error) = &params.read_error {
+        let room_beside = |fields: &[Vec<Span<'static>>]| {
+            let others = theme.join_dotted(fields.iter().cloned().chain([Vec::new()]));
+            (room as usize).saturating_sub(Line::from(others).width() + 1)
+        };
+        if room_beside(&fields) <= ELLIPSIS.len() {
+            fields.truncate(1);
+        }
+        let room = room_beside(&fields);
+        if room > ELLIPSIS.len() {
+            let text = truncate(error, room);
+            fields.insert(1, vec![Span::styled(text, theme.err_style())]);
+        }
     }
 
     let mut spans = theme.join_dotted(fields);
