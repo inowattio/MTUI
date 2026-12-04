@@ -24,14 +24,22 @@ impl<B: Backend> Tui<B>
 where
     <B as Backend>::Error: std::error::Error + Send + Sync + 'static,
 {
-    pub fn new(terminal: Terminal<B>, events: EventHandler) -> AppResult<Self> {
+    pub fn new(mut terminal: Terminal<B>) -> AppResult<Self> {
         terminal::enable_raw_mode()?;
 
-        let mut tui = Self {
+        if let Err(error) = Self::enter(&mut terminal) {
+            let _ = restore_terminal();
+            return Err(error);
+        }
+
+        Ok(Self {
             terminal,
-            events,
+            events: EventHandler::new(),
             title: String::new(),
-        };
+        })
+    }
+
+    fn enter(terminal: &mut Terminal<B>) -> AppResult<()> {
         let _ = io::stderr().write_all(SAVE_TITLE);
         crossterm::execute!(io::stderr(), EnterAlternateScreen, EnableBracketedPaste)?;
 
@@ -41,10 +49,10 @@ where
             panic_hook(panic);
         }));
 
-        tui.terminal.hide_cursor()?;
-        tui.terminal.clear()?;
+        terminal.hide_cursor()?;
+        terminal.clear()?;
 
-        Ok(tui)
+        Ok(())
     }
 
     pub fn draw(&mut self, app: &mut App) -> AppResult<()> {

@@ -3,7 +3,6 @@ mod native {
     use clap::Parser;
     use mtui::app::{ApiBindState, App, AppResult};
     use mtui::constants::EVENT_HANDLER_TICKRATE;
-    use mtui::event::EventHandler;
     use mtui::logger;
     use mtui::tui::Tui;
     use ratatui::Terminal;
@@ -42,8 +41,7 @@ mod native {
         let writer = io::BufWriter::with_capacity(256 * 1024, io::stderr());
         let backend = CrosstermBackend::new(writer);
         let terminal = Terminal::new(backend)?;
-        let events = EventHandler::new();
-        let mut tui = Tui::new(terminal, events)?;
+        let mut tui = Tui::new(terminal)?;
 
         while app.running {
             app.complete_background_task();
