@@ -88,9 +88,10 @@ impl App {
             SettingsField::LabelWidth | SettingsField::CustomWidth => {
                 Some((0, WIDTH_MAX as i64, 1))
             }
-            SettingsField::RefreshInterval | SettingsField::ChangedExpiry => {
-                Some((0, u32::MAX as i64, 100))
-            }
+            SettingsField::RefreshInterval
+            | SettingsField::ChangedExpiry
+            | SettingsField::WarningLifetime
+            | SettingsField::ErrorLifetime => Some((0, u32::MAX as i64, 100)),
             _ => None,
         }
     }
@@ -100,6 +101,8 @@ impl App {
             SettingsField::BatchSize => self.config.batch.size as i64,
             SettingsField::RefreshInterval => self.config.refresh_interval_ms as i64,
             SettingsField::ChangedExpiry => self.config.changed_expiry_ms as i64,
+            SettingsField::WarningLifetime => self.config.display.warning_lifetime_ms as i64,
+            SettingsField::ErrorLifetime => self.config.display.error_lifetime_ms as i64,
             SettingsField::GraphHistory => self.config.graph.history as i64,
             SettingsField::MatrixColumns => self.config.matrix.columns as i64,
             SettingsField::LabelWidth => self.interpreter.label_width() as i64,
@@ -123,6 +126,12 @@ impl App {
             SettingsField::BatchSize => self.config.batch.size = value as u16,
             SettingsField::RefreshInterval => self.config.refresh_interval_ms = value.max(0) as u64,
             SettingsField::ChangedExpiry => self.config.changed_expiry_ms = value.max(0) as u64,
+            SettingsField::WarningLifetime => {
+                self.config.display.warning_lifetime_ms = value.max(0) as u64;
+            }
+            SettingsField::ErrorLifetime => {
+                self.config.display.error_lifetime_ms = value.max(0) as u64;
+            }
             SettingsField::GraphHistory => self.config.graph.history = value as u16,
             SettingsField::MatrixColumns => self.config.matrix.columns = value as u16,
             SettingsField::LabelWidth => {

@@ -19,6 +19,8 @@ pub struct DisplayConfig {
     pub changed_trend_custom: bool,
     pub changed_trend_color: bool,
     pub mock_device: bool,
+    pub warning_lifetime_ms: u64,
+    pub error_lifetime_ms: u64,
     pub padding: Padding,
 }
 
@@ -41,6 +43,8 @@ impl Default for DisplayConfig {
             changed_trend_custom: true,
             changed_trend_color: true,
             mock_device: true,
+            warning_lifetime_ms: 5000,
+            error_lifetime_ms: 0,
             padding: Padding::default(),
         }
     }

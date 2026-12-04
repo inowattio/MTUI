@@ -1,15 +1,15 @@
 use super::{
-    App, CommStats, ConfigError, ReconnectState, RegisterMap, SweepState, default_config_path,
-    load_config,
+    App, BackgroundTask, CommStats, ConfigError, ReconnectState, RegisterMap, SweepState,
+    default_config_path, load_config,
 };
-use crate::compat;
+use crate::compat::{self, Instant};
 use crate::config::Config;
 use crate::custom::CustomRules;
 use crate::interpretator::Interpretor;
 use crate::modbus::{self, ModbusDevice};
 use crate::register::RegisterCell;
 use crate::state::{
-    ConnectionStatus, Popup, PopupKind, PopupPayload, ReadParams, ScreenLayout, State,
+    ConnectionStatus, MessageKind, Popup, PopupKind, PopupPayload, ReadParams, ScreenLayout, State,
     StatusMessage,
 };
 use crate::writes_log::WritesLogState;
@@ -274,8 +274,26 @@ impl App {
         self.read_mut().popup = Some(Popup::Quit);
     }
 
+    fn age_read_status(&mut self) {
+        let loading = matches!(self.background_task, Some(BackgroundTask::LoadConfig(_)));
+        let visible = self.is_reading() && !loading;
+        let display = self.config.display;
+        let params = self.read_or_previous_mut();
+        let lifetime = match params.status.as_ref().map(|status| status.kind) {
+            Some(MessageKind::Err) => display.error_lifetime_ms,
+            Some(_) => display.warning_lifetime_ms,
+            None => return,
+        };
+        if !visible {
+            params.status_shown = Instant::now();
+        } else if lifetime > 0 && params.status_shown.elapsed().as_millis() >= lifetime as u128 {
+            params.status = None;
+        }
+    }
+
     pub fn tick(&mut self) {
         self.frame = self.frame.wrapping_add(1);
+        self.age_read_status();
         if self.config.display.ram && (self.ram_bytes.is_none() || self.frame.is_multiple_of(10)) {
             self.ram_bytes = compat::ram_bytes();
         }

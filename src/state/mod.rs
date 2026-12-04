@@ -268,6 +268,7 @@ pub struct ReadParams {
     pub read_started: Instant,
     pub read_error: Option<String>,
     pub status: Option<StatusMessage>,
+    pub status_shown: Instant,
 }
 
 impl Default for ReadParams {
@@ -292,6 +293,7 @@ impl Default for ReadParams {
             read_started: Instant::now(),
             read_error: None,
             status: None,
+            status_shown: Instant::now(),
         }
     }
 }
@@ -304,6 +306,7 @@ impl ReadParams {
 
     pub fn set_status(&mut self, message: StatusMessage) {
         self.status = Some(message);
+        self.status_shown = Instant::now();
     }
 
     pub fn dismiss_messages(&mut self) {

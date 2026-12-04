@@ -138,6 +138,10 @@ settings_fields! {
             ChangedTrendCustom: Toggle => "Direction only per custom", "Show one arrow per custom value on its first register, following the decoded value",
         ],
         [
+            WarningLifetime: Number => "Warning lifetime (ms)", "How long a warning or notice stays on the Read screen, 0 keeps it until dismissed",
+            ErrorLifetime: Number => "Error lifetime (ms)", "How long an error message stays on the Read screen, 0 keeps it until dismissed",
+        ],
+        [
             PaddingHorizontal: Number => "Horizontal padding", "Empty columns kept on both sides of the interface",
             PaddingVertical: Number => "Vertical padding", "Empty rows kept above and below the interface",
         ],

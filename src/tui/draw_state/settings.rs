@@ -314,6 +314,13 @@ fn auto_width(width: u16) -> String {
     }
 }
 
+fn lifetime(ms: u64) -> String {
+    match ms {
+        0 => "until dismissed".to_string(),
+        n => n.to_string(),
+    }
+}
+
 fn field_value(
     app: &App,
     params: &SettingsParams,
@@ -431,6 +438,8 @@ fn field_value(
             },
             None,
         ),
+        SettingsField::WarningLifetime => (lifetime(device.display.warning_lifetime_ms), None),
+        SettingsField::ErrorLifetime => (lifetime(device.display.error_lifetime_ms), None),
         SettingsField::ThemePreset => (
             Theme::PRESETS
                 .iter()

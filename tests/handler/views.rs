@@ -1,16 +1,21 @@
-use crate::common::{DUMP, app, draw_rows, paste, screen, settle_until};
+use crate::common::{DUMP, ScratchDir, app, draw_rows, paste, screen, settle_until};
 use mtui::app::App;
-use mtui::config::AddressMode;
+use mtui::config::{AddressMode, Config};
 use mtui::handler::handle_key_events;
 use mtui::input::{KeyCode, KeyEvent};
 use mtui::register::RegisterType;
-use mtui::state::{PopupKind, ReadPanel, StatusMessage};
+use mtui::state::{
+    MessageKind, PopupKind, ReadPanel, SettingsCategory, SettingsField, SettingsFocus,
+    StatusMessage,
+};
+use std::time::Duration;
 
 const HEIGHT: u16 = 12;
 const BOTTOM: usize = HEIGHT as usize - 1;
 const LAST: usize = BOTTOM - 1;
 const WIDE: &str = "\u{9519}";
 const DISMISS: KeyCode = KeyCode::Char('z');
+const LIFETIME: Duration = Duration::from_secs(5);
 
 fn rows(app: &mut App, width: u16) -> Vec<String> {
     let mut draw = || draw_rows(width, HEIGHT, |frame| mtui::tui::render(app, frame));
@@ -20,6 +25,15 @@ fn rows(app: &mut App, width: u16) -> Vec<String> {
 
 fn press(app: &mut App, code: KeyCode) {
     handle_key_events(KeyEvent::new(code), app);
+}
+
+fn backdate(app: &mut App) {
+    app.read_mut().status_shown -= LIFETIME;
+}
+
+fn outlive(app: &mut App) {
+    backdate(app);
+    app.tick();
 }
 
 async fn read(app: &mut App) {
@@ -126,6 +140,143 @@ async fn the_dismiss_key_clears_both_messages_and_escape_still_quits() {
     app.set_read_status(StatusMessage::ok("Copied 7 to clipboard"));
     press(&mut app, KeyCode::Esc);
     assert!(!app.running);
+}
+
+#[tokio::test]
+async fn a_warning_fades_once_its_time_is_up_and_an_error_stays_until_dismissed() {
+    let mut app = app().await;
+    app.set_read_status(StatusMessage::warn(
+        "Input registers are read-only, cannot write",
+    ));
+    app.tick();
+    assert!(app.read().status.is_some());
+    outlive(&mut app);
+    assert!(app.read().status.is_none());
+
+    for fading in [StatusMessage::ok("ok"), StatusMessage::info("info")] {
+        app.set_read_status(fading);
+        outlive(&mut app);
+        assert!(app.read().status.is_none());
+    }
+
+    app.set_read_status(StatusMessage::err("Clipboard unavailable"));
+    outlive(&mut app);
+    assert!(app.read().status.is_some());
+    press(&mut app, DISMISS);
+    assert!(app.read().status.is_none());
+}
+
+#[tokio::test]
+async fn a_new_message_starts_its_own_countdown() {
+    let mut app = app().await;
+    app.set_read_status(StatusMessage::ok("Copied 7 to clipboard"));
+    backdate(&mut app);
+    app.set_read_status(StatusMessage::ok("Copied 8 to clipboard"));
+    app.tick();
+    assert!(app.read().status.is_some());
+}
+
+#[tokio::test]
+async fn the_loading_message_stays_for_as_long_as_the_load_runs() {
+    let scratch = ScratchDir::new("loading-status");
+    let mut app = app().await;
+    let config = serde_json::to_string(&Config::default()).unwrap();
+    app.config.next_config = scratch.write("next.json", &config);
+    app.cycle_config();
+    assert!(app.has_background_task());
+
+    outlive(&mut app);
+    assert_eq!(
+        app.read().status.as_ref().map(|s| s.kind),
+        Some(MessageKind::Info)
+    );
+
+    settle_until(&mut app, |app| !app.has_background_task(), "the load").await;
+    let loaded = app.read().status.as_ref().map(|s| s.text.clone());
+    assert!(
+        loaded.as_ref().is_some_and(|s| s.starts_with("Loaded ")),
+        "{loaded:?}"
+    );
+    outlive(&mut app);
+    assert!(app.read().status.is_none());
+}
+
+#[tokio::test]
+async fn each_lifetime_follows_its_setting_and_zero_waits_for_a_dismissal() {
+    let mut app = app().await;
+    assert_eq!(app.config.display.warning_lifetime_ms, 5000);
+    assert_eq!(app.config.display.error_lifetime_ms, 0);
+
+    app.config.display.error_lifetime_ms = 5000;
+    app.set_read_status(StatusMessage::err("Clipboard unavailable"));
+    app.tick();
+    assert!(app.read().status.is_some());
+    outlive(&mut app);
+    assert!(app.read().status.is_none());
+
+    app.config.display.warning_lifetime_ms = 60_000;
+    app.set_read_status(StatusMessage::warn("Nothing read here yet"));
+    outlive(&mut app);
+    assert!(app.read().status.is_some());
+
+    app.config.display.warning_lifetime_ms = 0;
+    outlive(&mut app);
+    assert!(app.read().status.is_some());
+    press(&mut app, DISMISS);
+    assert!(app.read().status.is_none());
+}
+
+#[tokio::test]
+async fn the_lifetimes_are_edited_in_the_display_settings() {
+    let mut app = app().await;
+    app.open_settings();
+    let category = SettingsCategory::ALL
+        .iter()
+        .position(|&c| c == SettingsCategory::Display)
+        .unwrap() as u16;
+    let fields = SettingsCategory::Display.fields();
+    let index = |field| fields.iter().position(|&f| f == field).unwrap() as u16;
+    {
+        let s = app.settings_mut().unwrap();
+        s.category = category;
+        s.focus = SettingsFocus::Fields;
+        s.field = index(SettingsField::WarningLifetime);
+    }
+    let row = |app: &mut App, label: &str| {
+        let shown = screen(app);
+        let row = shown.lines().find(|line| line.contains(label));
+        row.unwrap_or_else(|| panic!("{shown}")).to_string()
+    };
+    assert!(row(&mut app, "Warning lifetime (ms)").contains("5000"));
+    assert!(row(&mut app, "Error lifetime (ms)").contains("until dismissed"));
+
+    press(&mut app, KeyCode::Right);
+    assert_eq!(app.config.display.warning_lifetime_ms, 5100);
+    press(&mut app, KeyCode::Backspace);
+    assert_eq!(app.config.display.warning_lifetime_ms, 510);
+    assert!(app.dirty);
+
+    app.settings_mut().unwrap().field = index(SettingsField::ErrorLifetime);
+    press(&mut app, KeyCode::Left);
+    assert_eq!(app.config.display.error_lifetime_ms, 0);
+    press(&mut app, KeyCode::Char('3'));
+    assert_eq!(app.config.display.error_lifetime_ms, 3);
+    assert!(!row(&mut app, "Error lifetime (ms)").contains("until dismissed"));
+}
+
+#[tokio::test]
+async fn a_message_keeps_its_time_while_another_view_hides_it() {
+    let mut app = app().await;
+    app.set_read_status(StatusMessage::ok("Copied 7 to clipboard"));
+    backdate(&mut app);
+    app.open_settings();
+    app.tick();
+    app.close_settings();
+    app.tick();
+    assert!(app.read().status.is_some());
+
+    outlive(&mut app);
+    assert!(app.read().status.is_none());
 }
 
 #[tokio::test]
