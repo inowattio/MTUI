@@ -10,7 +10,7 @@ mod native {
     use std::io;
     use std::path::PathBuf;
 
-    /// A TUI for Modbus reads and writes (RTU and TCP).
+    /// A TUI for Modbus reads and writes (RTU, ASCII and TCP).
     #[derive(Parser)]
     #[command(version)]
     struct Args {

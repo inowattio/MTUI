@@ -110,7 +110,9 @@ impl App {
 mod tests {
     use super::{App, BackgroundTask};
     use crate::config::Config;
-    use crate::modbus::{DataBits, Interface, InterfaceSerialParams, Parity, StopBits};
+    use crate::modbus::{
+        DataBits, Interface, InterfaceSerialParams, Parity, SerialFraming, StopBits,
+    };
     use crate::state::ConnectionStatus;
     use std::assert_matches;
 
@@ -121,6 +123,7 @@ mod tests {
             data_bits: DataBits::Eight,
             parity: Parity::None,
             stop_bits: StopBits::One,
+            framing: SerialFraming::Rtu,
         })
     }
 

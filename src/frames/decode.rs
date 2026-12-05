@@ -1,5 +1,6 @@
-use super::{Direction, Frame, Framing, crc16, hex};
+use super::{Direction, Frame, Framing, ascii, crc16, hex};
 use crate::config::AddressMode;
+use std::borrow::Cow;
 
 const CHUNK: usize = 4;
 const PAIR_WINDOW: usize = 8;
@@ -72,7 +73,7 @@ pub fn breakdown(frame: &Frame, request: Option<&Frame>, mode: AddressMode) -> V
             .iter()
             .rev()
             .find(|q| q.tid == adu.tid && q.unit == adu.unit)
-            .and_then(|q| Request::parse(q.pdu));
+            .and_then(|q| Request::parse(&q.pdu));
         let count = if total > 1 {
             format!(" {}/{total}", i + 1)
         } else {
@@ -83,7 +84,7 @@ pub fn breakdown(frame: &Frame, request: Option<&Frame>, mode: AddressMode) -> V
             frame.framing.label()
         )));
         fields.extend(adu.head);
-        fields.extend(pdu_fields(adu.pdu, frame.direction, paired, mode));
+        fields.extend(pdu_fields(&adu.pdu, frame.direction, paired, mode));
         fields.extend(adu.tail);
     }
     if !rest.is_empty() {
@@ -194,7 +195,7 @@ struct Adu<'a> {
     tid: Option<u16>,
     unit: u8,
     head: Vec<Field>,
-    pdu: &'a [u8],
+    pdu: Cow<'a, [u8]>,
     tail: Vec<Field>,
 }
 
@@ -204,6 +205,7 @@ fn split(bytes: &[u8], framing: Framing, direction: Direction) -> (Vec<Adu<'_>>,
     while !rest.is_empty() {
         let next = match framing {
             Framing::Rtu => rtu_adu(rest, direction),
+            Framing::Ascii => ascii_adu(rest),
             Framing::Tcp => tcp_adu(rest),
         };
         let Some((adu, len)) = next else {
@@ -234,8 +236,37 @@ fn rtu_adu(bytes: &[u8], direction: Direction) -> Option<(Adu<'_>, usize)> {
         tid: None,
         unit: body[0],
         head: vec![Field::new(&body[..1], format!("unit {}", body[0]))],
-        pdu: &body[1..],
+        pdu: Cow::Borrowed(&body[1..]),
         tail: vec![crc],
+    };
+    Some((adu, len))
+}
+
+fn ascii_adu(bytes: &[u8]) -> Option<(Adu<'_>, usize)> {
+    let is_start = |&byte: &u8| byte == ascii::START;
+    let first = bytes.iter().position(is_start)?;
+    let end = bytes[first..]
+        .windows(2)
+        .position(|pair| pair == ascii::END)?;
+    let len = first + end + 2;
+    let start = bytes[..len].iter().rposition(is_start)?;
+    let line = ascii::parse(&bytes[start..len])?;
+    let (&unit, pdu) = line.body.split_first()?;
+    let want = ascii::lrc(&line.body);
+    let lrc = if line.lrc == want {
+        Field::new(&[line.lrc], "LRC ok").with(Tone::Good)
+    } else {
+        Field::new(&[line.lrc], format!("LRC bad, want {want:02X}")).with(Tone::Bad)
+    };
+    let mut head = Vec::new();
+    raw(&mut head, &bytes[..start], "ignored", Tone::Bad);
+    head.push(Field::new(&[unit], format!("unit {unit}")));
+    let adu = Adu {
+        tid: None,
+        unit,
+        head,
+        pdu: Cow::Owned(pdu.to_vec()),
+        tail: vec![lrc],
     };
     Some((adu, len))
 }
@@ -261,7 +292,7 @@ fn tcp_adu(bytes: &[u8]) -> Option<(Adu<'_>, usize)> {
             Field::new(&adu[4..6], format!("length {length}")),
             Field::new(&adu[6..7], format!("unit {unit}")),
         ],
-        pdu: &adu[7..],
+        pdu: Cow::Borrowed(&adu[7..]),
         tail: Vec::new(),
     };
     Some((adu, len))
@@ -629,7 +660,7 @@ fn pdu_fields(
 mod tests {
     use super::{Field, Tone, breakdown, request_for};
     use crate::config::AddressMode;
-    use crate::frames::{Direction, Frame, Framing, request_pdu, response_pdu, rtu};
+    use crate::frames::{Direction, Frame, Framing, ascii, request_pdu, response_pdu, rtu};
     use chrono::{Local, TimeZone};
     use tokio_modbus::{ExceptionCode, Request, Response};
 
@@ -763,6 +794,150 @@ mod tests {
         assert!(fields.iter().any(|f| f.label == "on"));
         let last = fields.last().unwrap();
         assert_eq!((last.hex(), last.tone), ("01 03".to_owned(), Tone::Bad));
+    }
+
+    #[test]
+    fn ascii_read_request_names_every_decoded_byte() {
+        let tx = frame(
+            Direction::Tx,
+            Framing::Ascii,
+            ascii::line(1, &request_pdu(&Request::ReadHoldingRegisters(100, 2))),
+        );
+        let fields = breakdown(&tx, None, AddressMode::Dec);
+        assert_eq!(
+            rows(&fields),
+            vec![
+                row("", "ASCII request"),
+                row("01", "unit 1"),
+                row("03", "Read Holding Registers"),
+                row("00 64", "start 100"),
+                row("00 02", "quantity 2"),
+                row("96", "LRC ok"),
+            ]
+        );
+        assert_eq!(fields.last().unwrap().tone, Tone::Good);
+    }
+
+    #[test]
+    fn ascii_responses_pair_with_ascii_requests_only() {
+        let request = request_pdu(&Request::ReadHoldingRegisters(100, 2));
+        let response = response_pdu(0x03, &Ok(Response::ReadHoldingRegisters(vec![7, 0x0102])));
+        let frames = [
+            frame(Direction::Tx, Framing::Ascii, ascii::line(1, &request)),
+            frame(Direction::Tx, Framing::Rtu, rtu(1, &request)),
+            frame(Direction::Rx, Framing::Ascii, ascii::line(1, &response)),
+        ];
+        let request = request_for(&frames, 2);
+        assert_eq!(request, Some(&frames[0]));
+        let labels: Vec<String> = breakdown(&frames[2], request, AddressMode::Dec)
+            .into_iter()
+            .map(|f| f.label)
+            .collect();
+        assert_eq!(&labels[3..6], ["4 bytes follow", "100 = 7", "101 = 258"]);
+    }
+
+    #[test]
+    fn ascii_exceptions_and_bad_lrcs_are_flagged() {
+        let mut bytes = ascii::line(
+            1,
+            &response_pdu(0x03, &Err(ExceptionCode::IllegalDataAddress)),
+        );
+        assert_eq!(bytes, b":0183027A\r\n");
+        bytes[8] = b'B';
+        let rx = frame(Direction::Rx, Framing::Ascii, bytes);
+        let fields = breakdown(&rx, None, AddressMode::Dec);
+        let tones: Vec<(&str, Tone)> = fields.iter().map(|f| (f.label.as_str(), f.tone)).collect();
+        assert_eq!(tones[2], ("Read Holding Registers failed", Tone::Bad));
+        assert_eq!(tones[3], ("Illegal Data Address", Tone::Bad));
+        assert_eq!(tones[4], ("LRC bad, want 7A", Tone::Bad));
+        assert_eq!(fields[4].hex(), "7B");
+    }
+
+    #[test]
+    fn merged_ascii_lines_split_and_leftovers_are_unparsed() {
+        let one = ascii::line(1, &request_pdu(&Request::ReadInputRegisters(0, 1)));
+        let two = ascii::line(2, &request_pdu(&Request::WriteSingleCoil(3, true)));
+        let bytes = [one.as_slice(), two.as_slice(), b":0103"].concat();
+        let tx = frame(Direction::Tx, Framing::Ascii, bytes);
+        let fields = breakdown(&tx, None, AddressMode::Dec);
+        let headings: Vec<&str> = fields
+            .iter()
+            .filter(|f| f.tone == Tone::Heading)
+            .map(|f| f.label.as_str())
+            .collect();
+        assert_eq!(
+            headings,
+            ["ASCII request 1/2", "ASCII request 2/2", "incomplete"]
+        );
+        assert!(fields.iter().any(|f| f.label == "on"));
+        let unparsed: Vec<&Field> = fields
+            .iter()
+            .skip_while(|f| f.label != "unparsed")
+            .collect();
+        assert_eq!(
+            rows(&fields[fields.len() - unparsed.len()..]),
+            vec![row("3A 30 31 30", "unparsed"), row("33", "")]
+        );
+        assert!(unparsed.iter().all(|f| f.tone == Tone::Bad));
+    }
+
+    #[test]
+    fn noise_and_abandoned_starts_before_an_ascii_line_are_ignored() {
+        let reply: &[u8] = b":01030400070102EE\r\n";
+        let ignored = |noise: &[u8]| {
+            let rx = frame(Direction::Rx, Framing::Ascii, [noise, reply].concat());
+            let fields = breakdown(&rx, None, AddressMode::Dec);
+            assert_eq!(fields[0].label, "ASCII response", "{noise:?}");
+            assert_eq!(fields.last().unwrap().label, "LRC ok", "{noise:?}");
+            let skipped: Vec<Field> = fields
+                .into_iter()
+                .skip(1)
+                .take_while(|f| f.label != "unit 1")
+                .collect();
+            assert!(skipped.iter().all(|f| f.tone == Tone::Bad), "{noise:?}");
+            rows(&skipped)
+        };
+        assert_eq!(ignored(b"\x00"), vec![row("00", "ignored")]);
+        assert_eq!(ignored(b"\r\n"), vec![row("0D 0A", "ignored")]);
+        assert_eq!(
+            ignored(b":0103"),
+            vec![row("3A 30 31 30", "ignored"), row("33", "")]
+        );
+        assert_eq!(ignored(b""), vec![]);
+
+        let twice = frame(
+            Direction::Rx,
+            Framing::Ascii,
+            [reply, b"\x00", reply].concat(),
+        );
+        let headings: Vec<String> = breakdown(&twice, None, AddressMode::Dec)
+            .into_iter()
+            .filter(|f| f.tone == Tone::Heading)
+            .map(|f| f.label)
+            .collect();
+        assert_eq!(headings, ["ASCII response 1/2", "ASCII response 2/2"]);
+    }
+
+    #[test]
+    fn malformed_ascii_lines_are_left_unparsed() {
+        let lines: [&[u8]; 9] = [
+            b":",
+            b"\r\n",
+            b":\r\n",
+            b":01\r\n",
+            b":0103\r\n",
+            b"01030064000296\r\n",
+            b":01030064000296\r",
+            b":0103006400029\r\n",
+            b":0103006400G296\r\n",
+        ];
+        for line in lines {
+            let tx = frame(Direction::Tx, Framing::Ascii, line.to_vec());
+            let fields = breakdown(&tx, None, AddressMode::Dec);
+            assert_eq!(fields[0].label, "incomplete", "{line:?}");
+            let shown: Vec<u8> = fields.iter().flat_map(|f| f.bytes.clone()).collect();
+            assert_eq!(shown, line, "{line:?}");
+        }
     }
 
     #[test]
@@ -945,9 +1120,10 @@ mod tests {
         for pdu in pdus {
             for len in 1..=pdu.len() {
                 for direction in [Direction::Tx, Direction::Rx] {
-                    for framing in [Framing::Rtu, Framing::Tcp] {
+                    for framing in [Framing::Rtu, Framing::Ascii, Framing::Tcp] {
                         let bytes = match framing {
                             Framing::Rtu => rtu(1, &pdu[..len]),
+                            Framing::Ascii => ascii::line(1, &pdu[..len]),
                             Framing::Tcp => {
                                 let length = u16::try_from(len + 1).unwrap().to_be_bytes();
                                 [&[0, 1, 0, 0, length[0], length[1], 1], &pdu[..len]].concat()

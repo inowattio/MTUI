@@ -3,7 +3,7 @@ use mtui::app::App;
 use mtui::config::Config;
 use mtui::modbus::{
     DataBits, DeviceConfig, Interface, InterfaceSerialParams, InterfaceTcpParams, ModbusDevice,
-    Parity, StopBits,
+    Parity, SerialFraming, StopBits,
 };
 use mtui::register::RegisterType;
 use mtui::state::ConnectionStatus;
@@ -16,6 +16,7 @@ fn missing_serial_port() -> Interface {
         data_bits: DataBits::Eight,
         parity: Parity::None,
         stop_bits: StopBits::One,
+        framing: SerialFraming::Rtu,
     })
 }
 

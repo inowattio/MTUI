@@ -1,7 +1,7 @@
 use crate::compat;
 use crate::frames::response_pdu;
 #[cfg(not(target_arch = "wasm32"))]
-use crate::frames::{Framing, Tap};
+use crate::frames::{Framing, Tap, ascii::AsciiAdapter};
 use crate::mock::MockContext;
 use crate::register::RegisterType;
 use anyhow::Result;
@@ -98,6 +98,25 @@ serial_enum!(#[serde(into = "u8", try_from = "u8")] StopBits => tokio_serial::St
     Two = 2 => Two,
 });
 
+#[derive(Debug, Default, Clone, Copy, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SerialFraming {
+    #[default]
+    Rtu,
+    Ascii,
+}
+
+impl SerialFraming {
+    pub const ALL: [Self; 2] = [Self::Rtu, Self::Ascii];
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Rtu => "RTU",
+            Self::Ascii => "ASCII",
+        }
+    }
+}
+
 impl Interface {
     pub fn endpoint(&self) -> String {
         match self {
@@ -116,6 +135,8 @@ pub struct InterfaceSerialParams {
     pub data_bits: DataBits,
     pub parity: Parity,
     pub stop_bits: StopBits,
+    #[serde(default)]
+    pub framing: SerialFraming,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -214,11 +235,34 @@ impl WordOrder {
 
 #[cfg(test)]
 mod tests {
-    use super::WordOrder;
     #[cfg(not(target_arch = "wasm32"))]
     use super::{DeviceConfig, ModbusDevice, RegisterType};
+    use super::{Interface, SerialFraming, WordOrder};
     #[cfg(not(target_arch = "wasm32"))]
     use std::sync::atomic::Ordering;
+
+    #[test]
+    fn serial_configs_without_a_framing_default_to_rtu() {
+        let saved = r#"{"serial":{"path":"COM3","baud_rate":9600,"data_bits":8,"parity":"none","stop_bits":1}}"#;
+        let framed = |framing: &str| saved.replace("}}", &format!(r#","framing":"{framing}"}}}}"#));
+        let read = |text: &str| match serde_json::from_str::<Interface>(text) {
+            Ok(Interface::Serial(params)) => Some(params),
+            _ => None,
+        };
+
+        let mut params = read(saved).unwrap();
+        assert_eq!(params.framing, SerialFraming::Rtu);
+        assert_eq!(
+            serde_json::to_string(&Interface::Serial(params.clone())).unwrap(),
+            framed("rtu")
+        );
+
+        params.framing = SerialFraming::Ascii;
+        let written = serde_json::to_string(&Interface::Serial(params)).unwrap();
+        assert_eq!(written, framed("ascii"));
+        assert_eq!(read(&written).unwrap().framing, SerialFraming::Ascii);
+        assert!(read(&framed("tcp")).is_none());
+    }
 
     #[test]
     fn make_word_orders_bytes() {
@@ -795,7 +839,13 @@ impl ModbusDevice {
                     .stop_bits(interface.stop_bits.into());
 
                 let port = SerialStream::open(&builder)?;
-                rtu::attach_slave(Tap(port, Framing::Rtu), Unit(config.unit_id))
+                let unit = Unit(config.unit_id);
+                match interface.framing {
+                    SerialFraming::Rtu => rtu::attach_slave(Tap(port, Framing::Rtu), unit),
+                    SerialFraming::Ascii => {
+                        rtu::attach_slave(AsciiAdapter::new(Tap(port, Framing::Ascii)), unit)
+                    }
+                }
             }
             Interface::Tcp(interface) => {
                 let connect = tokio::net::TcpStream::connect(socket_addr(interface)?);

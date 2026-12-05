@@ -258,6 +258,11 @@ fn side_lines(
                     "Stop bits",
                     format!("{:?}", p.stop_bits),
                 ),
+                (
+                    DiscoveryField::Framing,
+                    "Framing",
+                    p.framing.label().to_string(),
+                ),
             ];
             for (field, label, value) in serial {
                 let on = selected(field);

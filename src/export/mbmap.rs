@@ -1,7 +1,7 @@
 use crate::config::{Config, RegisterEntry};
 use crate::custom::{CustomOp, CustomRepr, CustomRule, OpKind, ScaleMode, ScaleRepr};
 use crate::import::mbmap::VERSION;
-use crate::modbus::{DataBits, Interface, Parity, WordOrder};
+use crate::modbus::{DataBits, Interface, Parity, SerialFraming, WordOrder};
 use crate::register::{RegisterCell, RegisterType};
 use serde::Serialize;
 use serde_json::ser::Formatter;
@@ -597,7 +597,10 @@ fn connection(map: &mut DeviceMap, interface: &Interface) {
         }
         Interface::RtuOverTcp(_) => map.protocol = Some("rtu"),
         Interface::Serial(params) => {
-            map.protocol = Some("rtu");
+            map.protocol = match params.framing {
+                SerialFraming::Rtu => Some("rtu"),
+                SerialFraming::Ascii => None,
+            };
             map.baudrate = Some(params.baud_rate).filter(|&baud| baud > 0);
             map.parity = Some(match params.parity {
                 Parity::None => "N",
@@ -660,7 +663,7 @@ mod tests {
     use crate::import::mbmap::{firmware, parse, revision, status};
     use crate::modbus::{
         DataBits, DeviceConfig, Interface, InterfaceSerialParams, InterfaceTcpParams, Parity,
-        StopBits, WordOrder,
+        SerialFraming, StopBits, WordOrder,
     };
     use crate::register::RegisterType;
     use serde_json::{Value, json};
@@ -1467,6 +1470,7 @@ mod tests {
             data_bits: DataBits::Eight,
             parity: Parity::Even,
             stop_bits: StopBits::Two,
+            framing: SerialFraming::Rtu,
         });
         let value = map(&original);
         for (key, expected) in [
@@ -1479,6 +1483,13 @@ mod tests {
             assert_eq!(value[key], expected, "{key}");
         }
         assert!(value.get("port").is_none());
+
+        if let Interface::Serial(params) = &mut original.device.interface {
+            params.framing = SerialFraming::Ascii;
+        }
+        let ascii = map(&original);
+        assert!(ascii.get("protocol").is_none());
+        assert_eq!(ascii["baudrate"], json!(19200));
         assert!(
             registers_of(&value)
                 .iter()

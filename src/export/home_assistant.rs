@@ -1,6 +1,6 @@
 use crate::config::Config;
 use crate::custom::{CustomOp, CustomRepr, CustomRule, OpKind};
-use crate::modbus::{DeviceConfig, Interface, Parity, WordOrder};
+use crate::modbus::{DeviceConfig, Interface, Parity, SerialFraming, WordOrder};
 use crate::register::{RegisterCell, RegisterType};
 use std::collections::BTreeSet;
 
@@ -32,6 +32,7 @@ enum Connection {
         bytesize: u8,
         parity: &'static str,
         stopbits: u8,
+        method: &'static str,
     },
 }
 
@@ -97,6 +98,7 @@ impl Connection {
                 bytesize,
                 parity,
                 stopbits,
+                method,
             } => vec![
                 ("type", "serial".to_string()),
                 ("port", quoted(port)),
@@ -104,7 +106,7 @@ impl Connection {
                 ("bytesize", bytesize.to_string()),
                 ("parity", (*parity).to_string()),
                 ("stopbits", stopbits.to_string()),
-                ("method", "rtu".to_string()),
+                ("method", (*method).to_string()),
             ],
         }
     }
@@ -222,6 +224,10 @@ fn connection(interface: &Interface) -> Connection {
                 Parity::Even => "E",
             },
             stopbits: params.stop_bits.into(),
+            method: match params.framing {
+                SerialFraming::Rtu => "rtu",
+                SerialFraming::Ascii => "ascii",
+            },
         },
         Interface::Mock => Connection::Network {
             kind: "tcp",
@@ -401,7 +407,7 @@ mod tests {
     use crate::import::home_assistant::parse;
     use crate::modbus::{
         DataBits, DeviceConfig, Interface, InterfaceSerialParams, InterfaceTcpParams, Parity,
-        StopBits, WordOrder,
+        SerialFraming, StopBits, WordOrder,
     };
     use serde_norway::Value;
 
@@ -930,13 +936,14 @@ mod tests {
 
     #[test]
     fn connections_map_to_the_hub_type() {
-        let serial = DeviceConfig {
+        let serial = |framing| DeviceConfig {
             interface: Interface::Serial(InterfaceSerialParams {
                 path: "/dev/ttyUSB0".to_string(),
                 baud_rate: 19200,
                 data_bits: DataBits::Seven,
                 parity: Parity::Even,
                 stop_bits: StopBits::Two,
+                framing,
             }),
             request_timeout_ms: 2500,
             request_gap_ms: 40,
@@ -957,9 +964,14 @@ mod tests {
                 "name: \"inverter\"\n  type: tcp\n  host: \"10.0.0.5\"\n  port: 1502\n  timeout: 2\n",
             ),
             (
-                serial,
+                serial(SerialFraming::Rtu),
                 "inverter",
                 "name: \"inverter\"\n  type: serial\n  port: \"/dev/ttyUSB0\"\n  baudrate: 19200\n  bytesize: 7\n  parity: E\n  stopbits: 2\n  method: rtu\n  timeout: 3\n  message_wait_milliseconds: 40\n",
+            ),
+            (
+                serial(SerialFraming::Ascii),
+                "inverter",
+                "name: \"inverter\"\n  type: serial\n  port: \"/dev/ttyUSB0\"\n  baudrate: 19200\n  bytesize: 7\n  parity: E\n  stopbits: 2\n  method: ascii\n  timeout: 3\n  message_wait_milliseconds: 40\n",
             ),
             (
                 rtu_over_tcp,
@@ -1102,6 +1114,7 @@ mod tests {
                 data_bits: DataBits::Eight,
                 parity: Parity::None,
                 stop_bits: StopBits::One,
+                framing: SerialFraming::Rtu,
             }),
             ..DeviceConfig::default()
         };

@@ -107,6 +107,7 @@ impl App {
                 d.data_bits = w.data_bits;
                 d.parity = w.parity;
                 d.stop_bits = w.stop_bits;
+                d.framing = w.framing;
                 d.custom_path = w.path.clone();
             }
             Interface::Tcp(n) => {
@@ -360,7 +361,8 @@ mod tests {
     use crate::app::App;
     use crate::config::Config;
     use crate::modbus::{
-        DataBits, Interface, InterfaceSerialParams, InterfaceTcpParams, Parity, StopBits,
+        DataBits, Interface, InterfaceSerialParams, InterfaceTcpParams, Parity, SerialFraming,
+        StopBits,
     };
     use crate::state::{
         DiscoveryColumn, DiscoveryField, DiscoveryParams, FoundHost, InterfaceKind,
@@ -396,7 +398,8 @@ mod tests {
                 Baud,
                 DataBits,
                 Parity,
-                StopBits
+                StopBits,
+                Framing
             ]
         );
 
@@ -431,7 +434,7 @@ mod tests {
         d.move_cursor(false);
         assert_eq!(
             d.current_field(),
-            DiscoveryField::StopBits,
+            DiscoveryField::Framing,
             "wraps within the column"
         );
 
@@ -510,6 +513,7 @@ mod tests {
             data_bits: DataBits::Eight,
             parity: Parity::None,
             stop_bits: StopBits::One,
+            framing: SerialFraming::Ascii,
         });
         let d = App::discovery_params(&config);
         assert_eq!(d.interface, InterfaceKind::Serial);
@@ -520,6 +524,11 @@ mod tests {
             "the popup must not silently swap in a different port"
         );
         assert_eq!(d.baud_rate, 19200);
+        assert_eq!(d.framing, SerialFraming::Ascii);
+        assert_matches!(
+            d.device_config().interface,
+            Interface::Serial(ref w) if w.framing == SerialFraming::Ascii
+        );
     }
 
     #[test]

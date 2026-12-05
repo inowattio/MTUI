@@ -1,6 +1,6 @@
 use crate::app::App;
 use crate::input::{KeyCode, KeyEvent};
-use crate::modbus::{DataBits, Parity, StopBits, WordOrder};
+use crate::modbus::{DataBits, Parity, SerialFraming, StopBits, WordOrder};
 use crate::num_ops::{cycle, digit_add, digit_remove};
 use crate::state::{DiscoveryField, DiscoveryParams, InterfaceKind};
 
@@ -119,6 +119,7 @@ fn cycle_field(
         DiscoveryField::DataBits => d.data_bits = cycle(&DataBits::ALL, d.data_bits, forward),
         DiscoveryField::Parity => d.parity = cycle(&Parity::ALL, d.parity, forward),
         DiscoveryField::StopBits => d.stop_bits = cycle(&StopBits::ALL, d.stop_bits, forward),
+        DiscoveryField::Framing => d.framing = cycle(&SerialFraming::ALL, d.framing, forward),
         DiscoveryField::WordOrder => d.word_order = cycle(&WordOrder::ALL, d.word_order, forward),
         _ => {}
     }

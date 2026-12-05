@@ -2,7 +2,7 @@ name: mtui
 title: MTUI
 base: core24
 adopt-info: mtui
-summary: Extensive Modbus client for your terminal (TCP, RTU & mock)
+summary: Extensive Modbus client for your terminal (TCP, RTU, ASCII & mock)
 license: GPL-2.0-only
 website: https://inowattio.github.io/MTUI/
 source-code: https://github.com/inowattio/mtui
@@ -13,7 +13,7 @@ description: |
   written in pure safe Rust on top of tokio-modbus and ratatui.
 
   Features:
-    - Modbus TCP and RTU, plus a built-in mock device for experimenting
+    - Modbus TCP, RTU and ASCII, plus a built-in mock device for experimenting
     - Live register reading with auto-refresh, pause/resume and slave-id
       selection
     - Interpretation columns with configurable word order: u16, i16, hex,
@@ -30,7 +30,7 @@ description: |
 
   Press "h" inside the app for all available keybinds.
 
-  Modbus RTU (serial) and the clipboard rely on interfaces that snapd does
+  Modbus RTU/ASCII (serial) and the clipboard rely on interfaces that snapd does
   not auto-connect. After installing, run:
 
       snap connect mtui:serial-port
@@ -50,7 +50,7 @@ apps:
       # Modbus TCP client and the built-in HTTP API server.
       - network
       - network-bind
-      # Modbus RTU over a hardware/USB serial port. These are hardware
+      # Modbus RTU/ASCII over a hardware/USB serial port. These are hardware
       # interfaces and are NOT auto-connected; after install run:
       #   snap connect mtui:serial-port
       #   snap connect mtui:raw-usb

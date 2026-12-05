@@ -1,7 +1,8 @@
-use crate::common::app;
+use crate::common::{app, screen};
 use mtui::app::App;
 use mtui::handler::{handle_key_events, handle_paste};
 use mtui::input::{KeyCode, KeyEvent};
+use mtui::modbus::{Interface, SerialFraming};
 use mtui::state::{DiscoveryField, DiscoveryParams, InterfaceKind, PopupKind};
 
 #[tokio::test]
@@ -70,6 +71,55 @@ async fn the_baud_rate_is_typed_or_stepped() {
     handle_key_events(KeyEvent::new(KeyCode::Left), &mut app);
     handle_key_events(KeyEvent::new(KeyCode::Left), &mut app);
     assert_eq!(app.discovery().unwrap().baud_rate, 115_200);
+}
+
+#[tokio::test]
+async fn the_serial_framing_is_stepped_between_rtu_and_ascii() {
+    let mut app = app().await;
+    app.open_discovery();
+    {
+        let d = app.discovery_mut().unwrap();
+
+        *d = DiscoveryParams::default();
+        d.set_interface(InterfaceKind::Serial);
+        d.toggle_column();
+        d.move_cursor(false);
+    }
+    let framing = |app: &App| app.discovery().unwrap().framing;
+    assert_eq!(
+        app.discovery().unwrap().current_field(),
+        DiscoveryField::Framing,
+        "the last serial row"
+    );
+    assert_eq!(framing(&app), SerialFraming::Rtu);
+    assert!(screen(&mut app).contains("Framing    < RTU >"));
+
+    handle_key_events(KeyEvent::new(KeyCode::Right), &mut app);
+    assert_eq!(framing(&app), SerialFraming::Ascii);
+    assert!(screen(&mut app).contains("Framing    < ASCII >"));
+    handle_key_events(KeyEvent::new(KeyCode::Right), &mut app);
+    assert_eq!(framing(&app), SerialFraming::Rtu, "wraps around");
+    handle_key_events(KeyEvent::new(KeyCode::Left), &mut app);
+    assert_eq!(framing(&app), SerialFraming::Ascii);
+
+    handle_key_events(KeyEvent::new(KeyCode::Char('x')), &mut app);
+    handle_key_events(KeyEvent::new(KeyCode::Backspace), &mut app);
+    assert_eq!(
+        framing(&app),
+        SerialFraming::Ascii,
+        "typing leaves it alone"
+    );
+    assert_eq!(app.popup_kind(), Some(PopupKind::Discovery), "still open");
+
+    let d = app.discovery_mut().unwrap();
+    d.data_bits = mtui::modbus::DataBits::Seven;
+    assert!(matches!(
+        d.device_config().interface,
+        Interface::Serial(ref w)
+            if w.framing == SerialFraming::Ascii && w.data_bits == mtui::modbus::DataBits::Seven
+    ));
+    d.set_interface(InterfaceKind::Tcp);
+    assert!(matches!(d.device_config().interface, Interface::Tcp(_)));
 }
 
 #[tokio::test]

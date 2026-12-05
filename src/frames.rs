@@ -3,6 +3,7 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 use tokio_modbus::{ExceptionCode, Request, Response};
 
+pub mod ascii;
 pub mod decode;
 
 const CAP: usize = 1000;
@@ -33,6 +34,7 @@ impl Direction {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Framing {
     Rtu,
+    Ascii,
     Tcp,
 }
 
@@ -40,6 +42,7 @@ impl Framing {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Rtu => "RTU",
+            Self::Ascii => "ASCII",
             Self::Tcp => "TCP",
         }
     }
