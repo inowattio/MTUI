@@ -589,8 +589,8 @@ mod tests {
                 Ip,
                 NetPort,
                 ScanMethod,
-                ScanRepr,
                 ScanPrefix,
+                ScanRepr,
                 ScanNetwork,
                 Found(0)
             ]

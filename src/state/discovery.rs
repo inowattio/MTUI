@@ -185,10 +185,10 @@ impl DiscoveryParams {
                 .map(Port)
                 .chain([CustomPath, Baud, DataBits, Parity, StopBits, Framing])
                 .collect(),
-            InterfaceKind::Tcp | InterfaceKind::RtuOverTcp => [Ip, NetPort, ScanMethod]
+            InterfaceKind::Tcp | InterfaceKind::RtuOverTcp => [Ip, NetPort, ScanMethod, ScanPrefix]
                 .into_iter()
                 .chain(self.reads_on_scan().then_some(ScanRepr))
-                .chain([ScanPrefix, ScanNetwork])
+                .chain([ScanNetwork])
                 .chain((0..self.found.len()).map(Found))
                 .collect(),
         }

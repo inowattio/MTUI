@@ -312,6 +312,15 @@ fn side_lines(
                 on,
                 None,
             ));
+            let on = selected(DiscoveryField::ScanPrefix);
+            lines.push(row(
+                theme,
+                "Subnet",
+                SIDE_LABEL,
+                edit_value(format!("/{}", p.scan_prefix), on, true),
+                on,
+                None,
+            ));
             if p.reads_on_scan() {
                 let on = selected(DiscoveryField::ScanRepr);
                 let repr = super::show_as(p.scan_ascii);
@@ -328,22 +337,13 @@ fn side_lines(
                     format!(
                         "{}{:<SIDE_LABEL$} {} @ {} x{}",
                         marker(false),
-                        "Request",
+                        " Request",
                         p.register_type.name(),
                         app.interpreter.address_mode().display(p.address),
                         p.amount
                     ),
                 ));
             }
-            let on = selected(DiscoveryField::ScanPrefix);
-            lines.push(row(
-                theme,
-                "Subnet",
-                SIDE_LABEL,
-                edit_value(format!("/{}", p.scan_prefix), on, true),
-                on,
-                None,
-            ));
 
             let suffix = if let Some((done, total)) = app.scan_progress() {
                 Some(Span::styled(
