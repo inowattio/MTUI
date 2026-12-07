@@ -18,7 +18,10 @@ pub enum KeyCode {
     PageDown,
     Home,
     End,
+    F(u8),
 }
+
+const F_KEY_MAX: u8 = 24;
 
 macro_rules! named_keys {
     ( $( $variant:ident $( ( $ch:literal ) )? => $canonical:literal $( | $alias:literal )* ),+ $(,)? ) => {
@@ -31,6 +34,7 @@ macro_rules! named_keys {
                 match self {
                     $( KeyCode::$variant $( ( $ch ) )? => f.write_str($canonical), )+
                     KeyCode::Char(c) => write!(f, "{c}"),
+                    KeyCode::F(n) => write!(f, "F{n}"),
                 }
             }
         }
@@ -70,11 +74,30 @@ impl KeyCode {
         }
     }
 
+    pub const fn function(n: u8) -> Option<Self> {
+        if n >= 1 && n <= F_KEY_MAX {
+            Some(Self::F(n))
+        } else {
+            None
+        }
+    }
+
+    fn function_from_name(s: &str) -> Option<Self> {
+        let digits = s.strip_prefix(['F', 'f'])?;
+        if digits.starts_with('0') || !digits.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        Self::function(digits.parse().ok()?)
+    }
+
     fn from_name(s: &str) -> Option<Self> {
         let named = NAMED_KEYS.iter().find(|(_, canonical, aliases)| {
             canonical.eq_ignore_ascii_case(s) || aliases.iter().any(|a| a.eq_ignore_ascii_case(s))
         });
         if let Some(&(key, _, _)) = named {
+            return Some(key);
+        }
+        if let Some(key) = Self::function_from_name(s) {
             return Some(key);
         }
         let mut chars = s.chars();
@@ -126,5 +149,35 @@ mod tests {
         assert!(KeyEvent::with_ctrl(KeyCode::Char('C'), true).is_ctrl_c());
         assert!(!KeyEvent::new(KeyCode::Char('c')).is_ctrl_c());
         assert!(!KeyEvent::with_ctrl(KeyCode::Char('x'), true).is_ctrl_c());
+    }
+
+    #[test]
+    fn function_keys_parse_and_display() {
+        assert_eq!(KeyCode::from_name("F1"), Some(KeyCode::F(1)));
+        assert_eq!(KeyCode::from_name("f11"), Some(KeyCode::F(11)));
+        assert_eq!(KeyCode::from_name("F24"), Some(KeyCode::F(24)));
+        assert_eq!(KeyCode::F(11).to_string(), "F11");
+        assert!(!KeyCode::F(11).is_reserved());
+    }
+
+    #[test]
+    fn function_key_names_are_strict() {
+        assert_eq!(KeyCode::from_name("f"), Some(KeyCode::Char('f')));
+        assert_eq!(KeyCode::from_name("F"), Some(KeyCode::Char('F')));
+        for name in ["F0", "F25", "F01", "F+1", "F1x", "F300"] {
+            assert_eq!(KeyCode::from_name(name), None, "{name}");
+        }
+        assert_eq!(KeyCode::function(0), None);
+        assert_eq!(KeyCode::function(25), None);
+    }
+
+    #[test]
+    fn function_keys_round_trip_through_serde() {
+        let json = serde_json::to_string(&KeyCode::F(5)).unwrap();
+        assert_eq!(json, "\"F5\"");
+        assert_eq!(
+            serde_json::from_str::<KeyCode>(&json).unwrap(),
+            KeyCode::F(5)
+        );
     }
 }

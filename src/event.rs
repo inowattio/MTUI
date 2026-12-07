@@ -32,6 +32,7 @@ const fn convert_key(code: CrosstermKeyCode) -> Option<input::KeyCode> {
         CrosstermKeyCode::PageDown => input::KeyCode::PageDown,
         CrosstermKeyCode::Home => input::KeyCode::Home,
         CrosstermKeyCode::End => input::KeyCode::End,
+        CrosstermKeyCode::F(n) => return input::KeyCode::function(n),
         _ => return None,
     })
 }

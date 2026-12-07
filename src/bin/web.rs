@@ -47,6 +47,10 @@ mod web {
             KeyCode::PageDown => input::KeyCode::PageDown,
             KeyCode::Home => input::KeyCode::Home,
             KeyCode::End => input::KeyCode::End,
+            KeyCode::F(n) => match input::KeyCode::function(n) {
+                Some(code) => code,
+                None => return None,
+            },
             _ => return None,
         };
         Some(input::KeyEvent::new(code))
