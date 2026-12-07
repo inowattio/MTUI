@@ -15,11 +15,11 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use std::net::Ipv4Addr;
 
-const LEFT_W: u16 = 46;
+const LEFT_W: u16 = 41;
 const DIVIDER_W: u16 = 3;
-const SIDE_W: u16 = 36;
+const SIDE_W: u16 = 34;
 const SIDE_READ_W: u16 = 48;
-const COMMON_LABEL: usize = 22;
+const COMMON_LABEL: usize = 21;
 const SIDE_LABEL: usize = 10;
 const LIST_ROWS: usize = 6;
 
