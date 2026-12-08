@@ -134,7 +134,7 @@ fn flip_shades(
     }
 }
 
-fn selection_shade(address: RowSegment, lead: u16, theme: &Theme) -> Shade {
+const fn selection_shade(address: RowSegment, lead: u16, theme: &Theme) -> Shade {
     (
         lead as usize + address.start,
         address.width,
@@ -155,7 +155,7 @@ fn trend_column(app: &App, lead: u16) -> Option<usize> {
     Some(lead as usize + address.start + address.width)
 }
 
-fn rows_table(
+const fn rows_table(
     rows: Vec<TableRow>,
     header: String,
     theme: &Theme,
