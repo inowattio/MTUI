@@ -119,31 +119,29 @@ impl Theme {
     pub const PRESETS: &'static [(&'static str, Self)] =
         &[("Default", DEFAULT), ("Light", LIGHT), ("Amber", AMBER)];
 
-    pub fn base(&self) -> Style {
-        Style::default().fg(self.text)
+    pub const fn base(&self) -> Style {
+        Style::new().fg(self.text)
     }
 
-    pub fn series_style(&self, index: usize) -> Style {
+    pub const fn series_style(&self, index: usize) -> Style {
         let colors = [self.series_1, self.series_2, self.series_3];
-        Style::default().fg(colors[index % colors.len()])
+        Style::new().fg(colors[index % colors.len()])
     }
 
-    pub fn dim_style(&self) -> Style {
-        Style::default().fg(self.dim)
+    pub const fn dim_style(&self) -> Style {
+        Style::new().fg(self.dim)
     }
 
-    pub fn accent_style(&self) -> Style {
-        Style::default()
-            .fg(self.accent)
-            .add_modifier(Modifier::BOLD)
+    pub const fn accent_style(&self) -> Style {
+        Style::new().fg(self.accent).add_modifier(Modifier::BOLD)
     }
 
-    pub fn changed_style(&self) -> Style {
-        Style::default().fg(self.changed)
+    pub const fn changed_style(&self) -> Style {
+        Style::new().fg(self.changed)
     }
 
-    pub fn selected_style(&self) -> Style {
-        Style::default()
+    pub const fn selected_style(&self) -> Style {
+        Style::new()
             .bg(self.selected_background)
             .fg(self.selected_text)
             .add_modifier(Modifier::BOLD)
@@ -165,12 +163,12 @@ impl Theme {
             Trend::Up => self.trend_up,
             Trend::Down => self.trend_down,
         };
-        Style::default().fg(self.heated(color, heat))
+        Style::new().fg(self.heated(color, heat))
     }
 
     pub fn row_style(&self, zebra: bool, heat: Option<f32>) -> Style {
         let base = if zebra {
-            Style::default().fg(self.text).bg(self.zebra)
+            Style::new().fg(self.text).bg(self.zebra)
         } else {
             self.base()
         };
@@ -181,7 +179,7 @@ impl Theme {
         }
     }
 
-    pub fn placeholder_style(&self, zebra: bool) -> Style {
+    pub const fn placeholder_style(&self, zebra: bool) -> Style {
         if zebra {
             self.dim_style().bg(self.zebra)
         } else {
@@ -189,23 +187,23 @@ impl Theme {
         }
     }
 
-    pub fn header_style(&self) -> Style {
-        Style::default().fg(self.dim).add_modifier(Modifier::BOLD)
+    pub const fn header_style(&self) -> Style {
+        Style::new().fg(self.dim).add_modifier(Modifier::BOLD)
     }
 
-    pub fn ok_style(&self) -> Style {
-        Style::default().fg(self.ok)
+    pub const fn ok_style(&self) -> Style {
+        Style::new().fg(self.ok)
     }
 
-    pub fn err_style(&self) -> Style {
-        Style::default().fg(self.error)
+    pub const fn err_style(&self) -> Style {
+        Style::new().fg(self.error)
     }
 
-    pub fn warn_style(&self) -> Style {
-        Style::default().fg(self.warning)
+    pub const fn warn_style(&self) -> Style {
+        Style::new().fg(self.warning)
     }
 
-    pub fn message_style(&self, kind: MessageKind) -> Style {
+    pub const fn message_style(&self, kind: MessageKind) -> Style {
         match kind {
             MessageKind::Ok => self.ok_style(),
             MessageKind::Warn => self.warn_style(),
@@ -214,7 +212,7 @@ impl Theme {
         }
     }
 
-    pub fn line_style(&self, selected: bool) -> Style {
+    pub const fn line_style(&self, selected: bool) -> Style {
         if selected {
             self.selected_style()
         } else {
@@ -287,7 +285,7 @@ pub const fn spinner_frame(frame: u64) -> &'static str {
     SPINNER_FRAMES[(frame as usize) % SPINNER_FRAMES.len()]
 }
 
-pub fn status_parts(
+pub const fn status_parts(
     status: &ConnectionStatus,
     theme: &Theme,
 ) -> (&'static str, &'static str, Style) {
@@ -301,7 +299,7 @@ pub fn status_parts(
     (
         symbol,
         label,
-        Style::default().fg(color).add_modifier(Modifier::BOLD),
+        Style::new().fg(color).add_modifier(Modifier::BOLD),
     )
 }
 

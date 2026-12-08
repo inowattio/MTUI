@@ -153,7 +153,7 @@ fn source_items(app: &App, source: LibrarySource) -> String {
         .map_or_else(|| "-".to_string(), |count| count.to_string())
 }
 
-fn status_style(theme: &Theme, status: SourceStatus) -> Style {
+const fn status_style(theme: &Theme, status: SourceStatus) -> Style {
     match status {
         SourceStatus::NotDownloaded => theme.dim_style(),
         SourceStatus::Loading | SourceStatus::Downloading => theme.accent_style(),
