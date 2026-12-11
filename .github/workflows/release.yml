@@ -135,6 +135,9 @@ jobs:
           - target: aarch64-unknown-linux-musl
             os: ubuntu-24.04-arm
             musl: true
+          - target: armv7-unknown-linux-musleabihf
+            os: ubuntu-latest
+            musl-cross: true
           - target: aarch64-apple-darwin
             os: macos-latest
     steps:
@@ -160,6 +163,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y musl-tools
           echo "CC_$(echo "${{ matrix.target }}" | tr '-' '_')=musl-gcc" >> "$GITHUB_ENV"
+
+      - name: Install musl cross toolchain
+        if: matrix.musl-cross
+        uses: taiki-e/setup-cross-toolchain-action@v1
+        with:
+          target: ${{ matrix.target }}
+          runner: none
 
       - uses: Swatinem/rust-cache@v2
         with:
