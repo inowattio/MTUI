@@ -894,7 +894,7 @@ where
     Ok(models)
 }
 
-static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
+pub(super) static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
     #[cfg(not(target_arch = "wasm32"))]
     {
         reqwest::Client::builder()

@@ -1902,6 +1902,7 @@ dependencies = [
  "ratatui-crossterm",
  "ratzilla",
  "reqwest",
+ "semver",
  "serde",
  "serde_json",
  "serde_norway",

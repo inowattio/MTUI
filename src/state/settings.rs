@@ -203,6 +203,10 @@ settings_fields! {
             Export: Action => "Export", "Export the chosen format to the chosen destination",
         ],
         [
+            CheckUpdatesOnStartup: Toggle => "Check updates on startup", "Look for a newer MTUI release on GitHub every time the app starts",
+            CheckForUpdates: Action => "Check for updates", "Look for a newer MTUI release on GitHub now",
+        ],
+        [
             ResetDefaults: Action => "Reset to defaults", "Restore every setting, keybind and color to its default, the device, config name, pins, labels and custom rules are kept",
         ],
     }

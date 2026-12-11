@@ -60,6 +60,10 @@ pub mod message {
     pub const LIBRARY_CACHE_CLEARED: &str = "Cleared the library cache";
     pub const LIBRARY_TASK_STOPPED: &str = "Library request stopped unexpectedly";
     pub const LIBRARY_MAP_UNREADABLE: &str = "The downloaded map could not be imported";
+    pub const CHECKING_UPDATES: &str = "Checking for updates...";
+    pub const UPDATE_NO_RELEASE: &str = "no published release found";
+    pub const UPDATE_TASK_STOPPED: &str = "task stopped unexpectedly";
+    pub const UPDATE_UNAVAILABLE_WEB: &str = "Update check isn't available in the web demo";
 }
 
 pub mod keybind {

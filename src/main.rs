@@ -37,6 +37,7 @@ mod native {
         }
 
         let mut app = App::new(args.config, args.make_config_if_none).await?;
+        app.check_for_updates_on_startup();
 
         let writer = io::BufWriter::with_capacity(256 * 1024, io::stderr());
         let backend = CrosstermBackend::new(writer);
@@ -56,6 +57,7 @@ mod native {
         logger::enable_echo();
         let mut app = App::new(config, make_config_if_none).await?;
         app.headless = true;
+        app.check_for_updates_on_startup();
 
         let addr = app.config.api.desired_addr().ok_or_else(|| {
             anyhow::anyhow!("Headless mode requires the API; set `api.enabled` in the config")

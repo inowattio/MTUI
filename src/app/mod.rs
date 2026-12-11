@@ -546,6 +546,8 @@ pub struct App {
     network_scan_task: Option<TaskHandle<Result<Vec<FoundHost>, String>>>,
     #[cfg(not(target_arch = "wasm32"))]
     ports_task: Option<TaskHandle<Vec<String>>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    update_check: Option<update::UpdateCheck>,
     changed: BTreeMap<RegisterCell, Change>,
     custom_changed: BTreeMap<RegisterCell, Change>,
     read_log: BTreeMap<RegisterCell, ReadEntry>,
@@ -1120,6 +1122,8 @@ mod stats;
 mod sweep;
 mod unit;
 mod unit_scan;
+#[cfg(not(target_arch = "wasm32"))]
+mod update;
 mod write;
 
 pub use changes::ConfigChange;

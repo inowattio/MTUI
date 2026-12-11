@@ -35,6 +35,8 @@ impl App {
         self.poll_network_scan();
         #[cfg(not(target_arch = "wasm32"))]
         self.poll_ports_task();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.poll_update_check();
 
         enum Done {
             Refresh(Option<RefreshTaskResult>),

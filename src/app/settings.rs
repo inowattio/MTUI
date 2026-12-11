@@ -169,6 +169,7 @@ impl App {
         }
         match field {
             SettingsField::SkipUnsavedWarning => self.config.skip_unsaved_warning.toggle(),
+            SettingsField::CheckUpdatesOnStartup => self.config.check_updates_on_startup.toggle(),
             SettingsField::SavePositionOnExit => self.config.save_position_on_exit.toggle(),
             SettingsField::ShowMockDevice => self.config.display.mock_device.toggle(),
             SettingsField::ReadOnly => self.config.read_only.toggle(),
@@ -456,6 +457,13 @@ impl App {
         }
         log::info!("Settings reset to defaults");
         self.set_settings_status(StatusMessage::ok("Settings reset to defaults"));
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn check_for_updates(&mut self) {
+        self.set_settings_status(StatusMessage::warn(
+            crate::constants::message::UPDATE_UNAVAILABLE_WEB,
+        ));
     }
 
     pub fn settings_load(&mut self) {

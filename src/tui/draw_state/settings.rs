@@ -352,6 +352,8 @@ fn field_value(
         SettingsField::GraphHistory => (device.graph.history.to_string(), None),
         SettingsField::MatrixColumns => (auto_width(device.matrix.columns), None),
         SettingsField::SkipUnsavedWarning => (on_off(device.skip_unsaved_warning), None),
+        SettingsField::CheckUpdatesOnStartup => (on_off(device.check_updates_on_startup), None),
+        SettingsField::CheckForUpdates => (env!("CARGO_PKG_VERSION").to_string(), None),
         SettingsField::ShowMockDevice => (on_off(device.display.mock_device), None),
         SettingsField::ReadOnly => (on_off(device.read_only), None),
         SettingsField::WriteWaitsForRead => (on_off(device.write_waits_for_read), None),

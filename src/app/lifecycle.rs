@@ -77,6 +77,8 @@ impl App {
             network_scan_task: None,
             #[cfg(not(target_arch = "wasm32"))]
             ports_task: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            update_check: None,
             changed: BTreeMap::new(),
             custom_changed: BTreeMap::new(),
             read_log: BTreeMap::new(),
