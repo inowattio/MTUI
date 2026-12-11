@@ -92,7 +92,7 @@ ratatui = { version = "0.30.2", default-features = false, features = ["serde", "
 tokio = { version = "1.54.1", default-features = false, features = ["sync", "macros"] }
 futures = "0.3.34"
 web-time = "1"
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 
 tokio-modbus = { version = "0.17.0", default-features = false } # device
 async-trait = "0.1.92"
